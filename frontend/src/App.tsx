@@ -1,29 +1,36 @@
 import React, { useEffect, useState } from 'react';
-import { ChildInput, NutrientSummary, AssessResponse, MealEntry, MealLogRecord, Me, ChildListItem } from './lib/types';
-import { assessChild, saveChild, logMeals, getChildOverview, listChildren } from './lib/api';
+import { ChildInput, AssessResponse, MealEntry, MealLogRecord, Me, ChildListItem, IntakeResponse, MealSlot } from './lib/types';
+import { assessChild, saveChild, logMeals, getChildOverview, listChildren, getIntake } from './lib/api';
+import { localDateISO, slotForTime, SLOT_INFO } from './lib/intake';
 import { IntakeForm } from './pages/IntakeForm';
 import { MealLogger } from './pages/MealLogger';
 import { ParentView } from './pages/ParentView';
 import { ClinicianView } from './pages/ClinicianView';
+import { KidView } from './pages/KidView';
 import { ChildrenList } from './components/ChildrenList';
-import { HeartPulse, User, ShieldAlert, Utensils, ClipboardList, Ruler, LogOut } from 'lucide-react';
+import { TodayIntake } from './components/TodayIntake';
+import { HeartPulse, ShieldAlert, Utensils, ClipboardList, Ruler, LogOut, CalendarCheck, Smile } from 'lucide-react';
 
-type ViewMode = 'intake' | 'parent' | 'clinician';
+// intake = log meals / child details; parent = Today & week; kid = child's own screen; clinician = audit
+type ViewMode = 'intake' | 'parent' | 'kid' | 'clinician';
 
 // Remember the last child per account on this device, so a refresh does not lose them
 const lastChildKey = (userId: string) => `nutriscan:lastChildId:${userId}`;
+// Kid mode survives a refresh, so a child cannot leave it by reloading the page
+const kidModeKey = (userId: string) => `nutriscan:kidMode:${userId}`;
 
-function readLastChildId(userId: string): string {
+function readStored(key: string): string {
   try {
-    return localStorage.getItem(lastChildKey(userId)) || '';
+    return localStorage.getItem(key) || '';
   } catch {
     return '';
   }
 }
 
-function rememberChildId(userId: string, childId: string) {
+function writeStored(key: string, value: string | null) {
   try {
-    localStorage.setItem(lastChildKey(userId), childId);
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
   } catch {
     // storage blocked (private mode): the app still works, it just won't remember
   }
@@ -35,13 +42,17 @@ interface AppProps {
 }
 
 export const App: React.FC<AppProps> = ({ me, onSignOut }) => {
-  const [viewMode, setViewMode] = useState<ViewMode>('intake');
+  const [viewMode, setViewMode] = useState<ViewMode>(() => (readStored(kidModeKey(me.user_id)) ? 'kid' : 'intake'));
   const [childData, setChildData] = useState<ChildInput | null>(null);
   const [meals, setMeals] = useState<MealEntry[]>([]);
-  const [nutrientSummary, setNutrientSummary] = useState<NutrientSummary | null>(null);
+  const [mealSlot, setMealSlot] = useState<MealSlot>(() => slotForTime());
   const [mealLogs, setMealLogs] = useState<MealLogRecord[]>([]);
+  const [intake, setIntake] = useState<IntakeResponse | null>(null);
+  const [todayIso, setTodayIso] = useState(() => localDateISO());
   const [assessment, setAssessment] = useState<AssessResponse | null>(null);
   const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [savedNote, setSavedNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [childList, setChildList] = useState<ChildListItem[]>([]);
   const [childListLoading, setChildListLoading] = useState(true);
@@ -57,13 +68,38 @@ export const App: React.FC<AppProps> = ({ me, onSignOut }) => {
       .finally(() => setChildListLoading(false));
   };
 
-  const openView = (mode: ViewMode) => {
-    if (mode !== 'intake' && !assessment) {
-      alert('Please run an assessment first: enter child details, add meals, then Run Assessment.');
-      return;
-    }
+  // What the child ate, day by day, up to the parent's local "today"
+  const refreshIntake = async (childId: string) => {
+    const today = localDateISO();
+    setTodayIso(today);
+    const data = await getIntake(childId, today);
+    setIntake(data);
+    return data;
+  };
+
+  const refreshLogs = async (childId: string) => {
+    const overview = await getChildOverview(childId);
+    setMealLogs(overview.meal_logs);
+    return overview;
+  };
+
+  const go = (mode: ViewMode) => {
     setViewMode(mode);
     window.scrollTo({ top: 0 });
+  };
+
+  const openView = (mode: ViewMode) => {
+    if (mode !== 'intake' && !childData) {
+      alert("Please choose a child, or save a new child's details first.");
+      return;
+    }
+    if (mode === 'kid') writeStored(kidModeKey(me.user_id), '1');
+    go(mode);
+  };
+
+  const exitKidMode = () => {
+    writeStored(kidModeKey(me.user_id), null);
+    go('parent');
   };
 
   const loadChild = async (childId: string) => {
@@ -71,25 +107,35 @@ export const App: React.FC<AppProps> = ({ me, onSignOut }) => {
     setChildData(overview.child);
     setMealLogs(overview.meal_logs);
     setAssessment(overview.latest_assessment);
-    setNutrientSummary(null);
     setMeals([]);
-    rememberChildId(me.user_id, childId);
+    setSavedNote(null);
+    setIntake(null);
+    writeStored(lastChildKey(me.user_id), childId);
+    refreshIntake(childId).catch(() => {});
     return overview;
   };
 
   // Load the children list, and reopen the last child after a refresh (silently)
   useEffect(() => {
     refreshChildList();
-    const lastId = readLastChildId(me.user_id);
-    if (lastId) loadChild(lastId).catch(() => {});
+    const lastId = readStored(lastChildKey(me.user_id));
+    if (lastId) {
+      loadChild(lastId).catch(() => {
+        writeStored(kidModeKey(me.user_id), null);
+        setViewMode('intake');
+      });
+    } else if (viewMode === 'kid') {
+      exitKidMode();
+    }
   }, [me.user_id]);
 
   const handleNewChild = () => {
     setChildData(null);
     setMeals([]);
     setMealLogs([]);
+    setIntake(null);
     setAssessment(null);
-    setNutrientSummary(null);
+    setSavedNote(null);
     setError(null);
     setNewChildCount((n) => n + 1); // fresh form with a new random Child ID
     setActiveTab('anthropometrics');
@@ -99,12 +145,8 @@ export const App: React.FC<AppProps> = ({ me, onSignOut }) => {
     setError(null);
     setLoading(true);
     try {
-      const overview = await loadChild(childId);
-      if (overview.latest_assessment) {
-        setViewMode('parent');
-      } else {
-        setActiveTab('meals');
-      }
+      await loadChild(childId);
+      go('parent'); // a parent opening a child wants to see today first
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not open this child.');
     } finally {
@@ -112,7 +154,7 @@ export const App: React.FC<AppProps> = ({ me, onSignOut }) => {
     }
   };
 
-  // Step 1: save the child, then continue to meals (no assessment yet)
+  // Step 1: save the child, then continue to meals
   const handleSaveDetails = async (data: ChildInput) => {
     setError(null);
     setLoading(true);
@@ -122,11 +164,12 @@ export const App: React.FC<AppProps> = ({ me, onSignOut }) => {
         setMeals([]);
         setMealLogs([]);
         setAssessment(null);
-        setNutrientSummary(null);
+        setSavedNote(null);
       }
       setChildData(data);
-      rememberChildId(me.user_id, data.child_id);
+      writeStored(lastChildKey(me.user_id), data.child_id);
       refreshChildList();
+      refreshIntake(data.child_id).catch(() => {});
       setActiveTab('meals');
       window.scrollTo({ top: 0 });
     } catch (e) {
@@ -138,42 +181,60 @@ export const App: React.FC<AppProps> = ({ me, onSignOut }) => {
 
   const handleMealsChange = (next: MealEntry[]) => {
     setMeals(next);
-    setNutrientSummary(null); // list changed: last calculated summary no longer matches
+    setSavedNote(null);
   };
 
-  // Step 2: save today's meals (if any) and run the assessment with them
+  const saveCurrentMeals = async (childId: string) => {
+    await logMeals(childId, meals, localDateISO(), mealSlot);
+    const label = SLOT_INFO[mealSlot].label;
+    setMeals([]);
+    setSavedNote(`Saved to ${label}. You can add another meal or check today's nutrition.`);
+    await Promise.all([refreshLogs(childId), refreshIntake(childId)]);
+  };
+
+  // Save the dishes under the chosen meal; the day's totals update straight away
+  const handleSaveMeals = async () => {
+    if (!childData || meals.length === 0) return;
+    setError(null);
+    setSaving(true);
+    try {
+      await saveCurrentMeals(childData.child_id);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save the meal. Please try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Nutrition check: measurements + everything eaten today (not just the last meal)
   const handleRunAssessment = async () => {
     if (!childData) return;
     setError(null);
     setLoading(true);
     try {
-      let summary: NutrientSummary | null = null;
-      if (meals.length > 0) {
-        summary = (await logMeals(childData.child_id, meals)).nutrient_summary;
-      }
-      const result = await assessChild(childData, summary);
-      const overview = await getChildOverview(childData.child_id);
+      if (meals.length > 0) await saveCurrentMeals(childData.child_id);
+      const day = await refreshIntake(childData.child_id);
+      const result = await assessChild(childData, day.today.nutrient_summary);
       setAssessment(result);
-      setMealLogs(overview.meal_logs);
-      setNutrientSummary(summary);
-      setMeals([]);
+      setSavedNote(null);
       refreshChildList();
-      setViewMode('parent');
-      window.scrollTo({ top: 0 });
+      go('parent');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not run the assessment. Please try again.');
+      setError(e instanceof Error ? e.message : 'Could not run the check. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
-  // Parent view shows the meals used in this assessment (none if it was measurements-only)
-  const mealsForAssessment = assessment?.trace.dietary_risk ? mealLogs.slice(0, 1) : [];
+  // Kid mode takes the whole screen: no header, no tabs, nothing to tap into by accident
+  if (viewMode === 'kid' && childData) {
+    return <KidView intake={intake} onExit={exitKidMode} />;
+  }
 
-  // Parents never see the clinician audit; clinicians see all three
   const navItems: { mode: ViewMode; label: string; short: string; icon: React.ReactNode }[] = [
-    { mode: 'intake', label: 'Intake & Meals', short: 'Intake', icon: <ClipboardList className="w-5 h-5 sm:w-3.5 sm:h-3.5" /> },
-    { mode: 'parent', label: 'Parent View', short: 'Parent', icon: <User className="w-5 h-5 sm:w-3.5 sm:h-3.5" /> },
+    { mode: 'intake', label: 'Log Meals & Details', short: 'Log', icon: <ClipboardList className="w-5 h-5 sm:w-3.5 sm:h-3.5" /> },
+    { mode: 'parent', label: 'Today', short: 'Today', icon: <CalendarCheck className="w-5 h-5 sm:w-3.5 sm:h-3.5" /> },
+    { mode: 'kid', label: 'Kid Mode', short: 'Kid', icon: <Smile className="w-5 h-5 sm:w-3.5 sm:h-3.5" /> },
     ...(isClinician
       ? [{ mode: 'clinician' as ViewMode, label: 'Clinician Audit', short: 'Clinician', icon: <ShieldAlert className="w-5 h-5 sm:w-3.5 sm:h-3.5" /> }]
       : []),
@@ -190,46 +251,51 @@ export const App: React.FC<AppProps> = ({ me, onSignOut }) => {
             </div>
             <div className="min-w-0">
               <span className="font-bold text-sm tracking-tight text-slate-900 block leading-tight truncate">
-                <span className="sm:hidden">NutriScan</span>
-                <span className="hidden sm:inline">Trust-First AI Nutrition Risk System</span>
+                <span className="md:hidden">NutriScan</span>
+                <span className="hidden md:inline">Trust-First AI Nutrition Risk System</span>
               </span>
               <span className="text-[11px] text-slate-500 block truncate">
                 <span className="capitalize">{me.role}</span> · {me.email}
+                {childData && <> · <strong className="text-slate-700">{childData.child_id}</strong></>}
               </span>
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-          {/* View tabs: top bar on tablets/laptops; phones use the bottom bar below */}
-          <nav className="hidden sm:flex items-center gap-1 bg-slate-100 p-1 rounded-2xl text-xs font-semibold shrink-0">
-            {navItems.map((item) => (
-              <button
-                key={item.mode}
-                onClick={() => openView(item.mode)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all ${
-                  viewMode === item.mode
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {item.icon} {item.label}
-              </button>
-            ))}
-          </nav>
-          <button
-            onClick={onSignOut}
-            className="flex items-center gap-1.5 p-2 sm:px-3 sm:py-2 text-xs font-semibold text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-colors"
-            title="Sign out"
-          >
-            <LogOut className="w-4 h-4" />
-            <span className="hidden sm:inline">Sign out</span>
-          </button>
+            {/* View tabs: top bar on tablets/laptops; phones use the bottom bar below */}
+            <nav className="hidden sm:flex items-center gap-1 bg-slate-100 p-1 rounded-2xl text-xs font-semibold shrink-0">
+              {navItems.map((item) => (
+                <button
+                  key={item.mode}
+                  onClick={() => openView(item.mode)}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all ${
+                    viewMode === item.mode ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {item.icon} {item.label}
+                </button>
+              ))}
+            </nav>
+            <button
+              onClick={onSignOut}
+              className="flex items-center gap-1.5 p-2 sm:px-3 sm:py-2 text-xs font-semibold text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-colors"
+              title="Sign out"
+            >
+              <LogOut className="w-4 h-4" />
+              <span className="hidden lg:inline">Sign out</span>
+            </button>
           </div>
         </div>
       </header>
 
       {/* Main Content Area (extra bottom space on phones for the tab bar) */}
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 pt-4 pb-28 sm:py-8">
+        {error && (
+          <div className="max-w-xl mx-auto mb-4 text-xs text-rose-700 bg-rose-50 border border-rose-100 p-3 rounded-xl">
+            {error}
+          </div>
+        )}
+
         {viewMode === 'intake' && (
           <div className="space-y-4 sm:space-y-6">
             {/* Step navigation tabs */}
@@ -238,38 +304,25 @@ export const App: React.FC<AppProps> = ({ me, onSignOut }) => {
                 <button
                   onClick={() => setActiveTab('anthropometrics')}
                   className={`flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2.5 sm:py-2 rounded-xl transition-all ${
-                    activeTab === 'anthropometrics'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                    activeTab === 'anthropometrics' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   <Ruler className="w-3.5 h-3.5 shrink-0" />
                   <span className="sm:hidden">1. Child Details</span>
-                  <span className="hidden sm:inline">1. Child Anthropometrics (WHO Standards)</span>
+                  <span className="hidden sm:inline">1. Child Details (WHO Standards)</span>
                 </button>
                 <button
                   onClick={() => setActiveTab('meals')}
                   className={`flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2.5 sm:py-2 rounded-xl transition-all ${
-                    activeTab === 'meals'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                    activeTab === 'meals' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   <Utensils className="w-3.5 h-3.5 shrink-0" />
                   <span className="sm:hidden">2. Meals</span>
-                  <span className="hidden sm:inline">2. Indian Dishes Meal Log (20,000 Dataset)</span>
-                  {nutrientSummary && (
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 ml-1 shrink-0" />
-                  )}
+                  <span className="hidden sm:inline">2. Log Meals (20,000 Indian Dishes)</span>
                 </button>
               </div>
             </div>
-
-            {error && (
-              <div className="max-w-xl mx-auto text-xs text-rose-700 bg-rose-50 border border-rose-100 p-3 rounded-xl">
-                {error}
-              </div>
-            )}
 
             {activeTab === 'anthropometrics' && (
               <div className="max-w-xl mx-auto space-y-4">
@@ -306,9 +359,14 @@ export const App: React.FC<AppProps> = ({ me, onSignOut }) => {
                       ageMonths={childData.age_months}
                       meals={meals}
                       onMealsChange={handleMealsChange}
-                      nutrientSummary={nutrientSummary}
+                      mealSlot={mealSlot}
+                      onMealSlotChange={setMealSlot}
+                      onSaveMeals={handleSaveMeals}
                       onRunAssessment={handleRunAssessment}
+                      saving={saving}
                       assessing={loading}
+                      savedNote={savedNote}
+                      todayCard={intake && <TodayIntake intake={intake} childLabel="your child" />}
                     />
                   </div>
                 ) : (
@@ -329,32 +387,33 @@ export const App: React.FC<AppProps> = ({ me, onSignOut }) => {
           </div>
         )}
 
-        {viewMode === 'parent' && assessment && (
+        {viewMode === 'parent' && childData && (
           <ParentView
-            key={assessment.trace_id}
+            key={childData.child_id}
+            childId={childData.child_id}
             assessment={assessment}
-            mealLogs={mealsForAssessment}
-            ageMonths={childData?.age_months ?? 60}
+            intake={intake}
+            todayIso={todayIso}
             onLogMeals={() => {
-              setViewMode('intake');
               setActiveTab('meals');
-              window.scrollTo({ top: 0 });
+              go('intake');
             }}
             onNewAssessment={() => {
-              setViewMode('intake');
               setActiveTab('anthropometrics');
-              window.scrollTo({ top: 0 });
+              go('intake');
             }}
+            onKidMode={() => openView('kid')}
           />
         )}
 
-        {viewMode === 'clinician' && assessment && (
+        {viewMode === 'clinician' && childData && (
           <ClinicianView
-            key={assessment.trace_id}
+            key={`${childData.child_id}-${assessment?.trace_id ?? 'none'}`}
             assessment={assessment}
             child={childData}
             mealLogs={mealLogs}
-            onBackToIntake={() => setViewMode('intake')}
+            intake={intake}
+            onBackToIntake={() => go('intake')}
           />
         )}
       </main>
@@ -366,10 +425,10 @@ export const App: React.FC<AppProps> = ({ me, onSignOut }) => {
 
       {/* Bottom tab bar on phones, like a native app */}
       <nav className="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 pb-[env(safe-area-inset-bottom)]">
-        <div className={`grid ${navItems.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+        <div className={`grid ${navItems.length === 4 ? 'grid-cols-4' : 'grid-cols-3'}`}>
           {navItems.map((item) => {
             const active = viewMode === item.mode;
-            const locked = item.mode !== 'intake' && !assessment;
+            const locked = item.mode !== 'intake' && !childData;
             return (
               <button
                 key={item.mode}

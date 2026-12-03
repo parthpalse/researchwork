@@ -1,14 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { AssessResponse, ChildHistoryItem, ChildInput, MealLogRecord } from '../lib/types';
+import { AssessResponse, ChildHistoryItem, ChildInput, IntakeResponse, MealLogRecord } from '../lib/types';
 import { TraceViewer } from '../components/TraceViewer';
 import { MealHistory } from '../components/MealHistory';
+import { IntakeTable } from '../components/IntakeTable';
 import { getChildHistory } from '../lib/api';
 import { Stethoscope, History, FileText, ArrowLeft, ClipboardList, Salad } from 'lucide-react';
 
 interface ClinicianViewProps {
-  assessment: AssessResponse;
+  assessment: AssessResponse | null;
   child: ChildInput | null;
   mealLogs: MealLogRecord[];
+  intake: IntakeResponse | null;
   onBackToIntake?: () => void;
 }
 
@@ -16,29 +18,28 @@ export const ClinicianView: React.FC<ClinicianViewProps> = ({
   assessment,
   child,
   mealLogs,
+  intake,
   onBackToIntake,
 }) => {
-  const [currentTrace, setCurrentTrace] = useState(assessment.trace);
+  const [currentTrace, setCurrentTrace] = useState(assessment?.trace ?? null);
+  const childId = assessment?.trace.child_id ?? child?.child_id ?? '';
   const [history, setHistory] = useState<ChildHistoryItem[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
 
   useEffect(() => {
-    if (assessment.trace.child_id) {
+    if (childId) {
       setLoadingHistory(true);
-      getChildHistory(assessment.trace.child_id)
+      getChildHistory(childId)
         .then((items) => {
           setHistory(items);
           setLoadingHistory(false);
         })
         .catch(() => setLoadingHistory(false));
     }
-  }, [assessment.trace.child_id]);
+  }, [childId]);
 
   const handleOverrideSuccess = (newRisk: string) => {
-    setCurrentTrace((prev) => ({
-      ...prev,
-      final_risk_level: newRisk,
-    }));
+    setCurrentTrace((prev) => (prev ? { ...prev, final_risk_level: newRisk } : prev));
   };
 
   return (
@@ -57,7 +58,8 @@ export const ClinicianView: React.FC<ClinicianViewProps> = ({
               </span>
             </div>
             <p className="text-xs text-slate-400">
-              Child Record ID: <strong className="text-white">{assessment.trace.child_id}</strong> • Trace ID #{assessment.trace_id}
+              Child Record ID: <strong className="text-white">{childId}</strong>
+              {assessment && <> • Trace ID #{assessment.trace_id}</>}
             </p>
           </div>
         </div>
@@ -73,6 +75,7 @@ export const ClinicianView: React.FC<ClinicianViewProps> = ({
       </div>
 
       {/* Clinician Note Card */}
+      {assessment ? (
       <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-2">
         <div className="flex items-center gap-2 text-slate-800 font-semibold text-xs uppercase tracking-wider">
           <FileText className="w-4 h-4 text-emerald-600" />
@@ -82,6 +85,11 @@ export const ClinicianView: React.FC<ClinicianViewProps> = ({
           {assessment.explanation.clinician_note}
         </div>
       </div>
+      ) : (
+        <div className="bg-amber-50 border border-amber-200 p-4 rounded-2xl text-xs text-amber-900">
+          No assessment has been run for this child yet. Daily intake below is from the meals logged so far.
+        </div>
+      )}
 
       {/* Patient details + dietary findings */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -116,7 +124,7 @@ export const ClinicianView: React.FC<ClinicianViewProps> = ({
             <Salad className="w-4 h-4 text-emerald-600" />
             Dietary Risk (from logged meals)
           </div>
-          {currentTrace.dietary_risk ? (
+          {currentTrace?.dietary_risk ? (
             <dl className="space-y-2 text-xs">
               <div>
                 <dt className="text-slate-400">Nutrient gaps (&lt;50% RDA)</dt>
@@ -148,26 +156,30 @@ export const ClinicianView: React.FC<ClinicianViewProps> = ({
             </dl>
           ) : (
             <p className="text-xs text-slate-400">
-              No meals were included in this assessment — anthropometric risk only.
+              {currentTrace
+                ? 'No meals were included in this assessment — anthropometric risk only.'
+                : 'No assessment yet.'}
             </p>
           )}
         </div>
       </div>
 
+      {intake && <IntakeTable intake={intake} />}
+
       <MealHistory
         mealLogs={mealLogs}
-        ageMonths={child?.age_months ?? 60}
-        title="Dietary Intake Log"
+        title="Meal Log Entries (most recent)"
         emptyText="No meal logs recorded for this child."
-        showOlderLogs
       />
 
       {/* Full Trace Viewer Component */}
-      <TraceViewer
-        trace={currentTrace}
-        traceId={assessment.trace_id}
-        onOverrideSuccess={handleOverrideSuccess}
-      />
+      {assessment && currentTrace && (
+        <TraceViewer
+          trace={currentTrace}
+          traceId={assessment.trace_id}
+          onOverrideSuccess={handleOverrideSuccess}
+        />
+      )}
 
       {/* Historical Audit Trail */}
       <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">

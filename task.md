@@ -56,5 +56,16 @@
 
 ## Final
 - [x] README.md
-- [x] Run all tests green (19 of 19 tests passed)
+- [x] Run all tests green (93 of 93 tests passed, 2026-12-04)
 - [x] Verify frontend build
+
+## Component 8: Three Modes (Mother, Doctor, Child)
+- [x] `config/intake.yaml` — tracked nutrients, status bands, kid-mode unlock level
+- [x] `db/migrations/007_add_meal_slot.sql` + Postgres `003` — breakfast/lunch/snack/dinner
+- [x] `src/engine/intake.py` — daily totals across meals, % of RDA, 7-day average
+- [x] `src/api/intake.py` — GET /api/child/{id}/intake
+- [x] Parent "Today": meals by slot, nutrients so far, food tip, 7-day chart
+- [x] Clinician: 7-day intake table vs ICMR RDA, meal log entries
+- [x] Kid mode: energy tank, meal pictures, superpowers, read aloud, hold-to-exit
+- [x] Nutrition check uses the whole day's total
+- [x] `tests/test_intake.py` (9 tests)

@@ -121,6 +121,7 @@ export interface Dish {
 export interface MealLogRecord {
   id: number;
   log_date: string;
+  meal_slot: MealSlot | null;
   meals: MealEntry[];
   nutrient_summary: NutrientSummary | null;
   created_at: string;
@@ -138,6 +139,7 @@ export interface ChildOverview {
 export interface MealLogResponse {
   child_id: string;
   date: string;
+  meal_slot: MealSlot | null;
   meals_count: number;
   nutrient_summary: NutrientSummary;
 }
@@ -248,4 +250,50 @@ export interface ChildListItem {
   sex: Sex;
   updated_at: string;
   latest_risk: string | null;
+}
+
+export type MealSlot = 'breakfast' | 'lunch' | 'snack' | 'dinner';
+
+// Tracked nutrients, as named in backend/config/intake.yaml
+export type IntakeNutrientKey = 'energy' | 'protein' | 'iron' | 'calcium' | 'fiber' | 'vitamin_c' | 'sugar';
+
+export interface IntakeTarget {
+  target: number;
+  unit: string;
+  kind: 'need' | 'limit';
+  label: string;
+}
+
+export type IntakeStatus = 'low' | 'good' | 'high' | 'ok' | 'over';
+
+export interface IntakeAmount {
+  amount: number;
+  pct: number;
+  status: IntakeStatus;
+}
+
+export interface IntakeDay {
+  date: string;
+  logged: boolean;
+  // Dish names per slot; 'other' holds logs saved without a slot
+  slots: Record<string, string[]>;
+  nutrients: Record<string, IntakeAmount>;
+  nutrient_summary: NutrientSummary | null;
+}
+
+export interface IntakeResponse {
+  child_id: string;
+  age_months: number;
+  age_group: string;
+  meal_slots: MealSlot[];
+  targets: Record<string, IntakeTarget>;
+  status_bands: { low_below_pct: number; high_above_pct: number };
+  kid_mode: { power_unlock_pct: number };
+  days: IntakeDay[];
+  today: IntakeDay;
+  period: {
+    days: number;
+    days_logged: number;
+    average: Record<string, IntakeAmount> | null;
+  };
 }

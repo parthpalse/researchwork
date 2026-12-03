@@ -13,6 +13,8 @@ import {
   ChildOverview,
   Me,
   ChildListItem,
+  IntakeResponse,
+  MealSlot,
 } from './types';
 
 const BASE_URL = '/api';
@@ -70,7 +72,8 @@ export async function getDishCategories(): Promise<string[]> {
 export async function logMeals(
   childId: string,
   meals: MealEntry[],
-  date?: string
+  date?: string,
+  mealSlot?: MealSlot
 ): Promise<MealLogResponse> {
   const response = await apiFetch(`${BASE_URL}/meal-log`, {
     method: 'POST',
@@ -81,6 +84,7 @@ export async function logMeals(
       child_id: childId,
       meals,
       date,
+      meal_slot: mealSlot,
     }),
   });
 
@@ -247,6 +251,18 @@ export async function listChildren(): Promise<ChildListItem[]> {
   const response = await apiFetch(`${BASE_URL}/children`);
   if (!response.ok) {
     throw new Error(await errorDetail(response, 'Could not load the children list.'));
+  }
+
+  return response.json();
+}
+
+// What the child has eaten each day, ending on the parent's local "today"
+export async function getIntake(childId: string, today: string, days?: number): Promise<IntakeResponse> {
+  const params = new URLSearchParams({ today });
+  if (days) params.append('days', String(days));
+  const response = await apiFetch(`${BASE_URL}/child/${encodeURIComponent(childId)}/intake?${params.toString()}`);
+  if (!response.ok) {
+    throw new Error(await errorDetail(response, "Could not load what the child has eaten."));
   }
 
   return response.json();

@@ -58,7 +58,7 @@ research/
 │   │   └── migrations/            # Raw SQL forward-only migrations
 │   ├── src/
 │   │   ├── api/                   # FastAPI endpoints (assess, history, clinician, meals, trace)
-│   │   ├── db/                    # aiosqlite connection manager
+│   │   ├── db/                    # SQLite (local) or Supabase Postgres connection manager
 │   │   ├── engine/                # Pure logic: fuzzy, rules, WHO z-score, dietary, trace_builder
 │   │   ├── llm/                   # Claude API integration with exponential backoff & template fallback
 │   │   ├── models/                # Pydantic v2 data models
@@ -118,6 +118,27 @@ it from the browser (PWA). Every push to `main` redeploys. Step-by-step: [DEPLOY
 
 ---
 
+## 👪 Three Modes: Mother, Doctor, Child
+
+The app answers one question for three people: **how much is this child eating, and is it enough?**
+Every meal logged on a day is added up into that day's total and compared with the ICMR 2020
+daily needs for the child's age (`backend/config/rda_children.yaml`).
+
+| Mode | Who | What they see |
+|---|---|---|
+| **Today** (parent) | Mother / caregiver | What the child ate at breakfast, lunch, snack and dinner; energy so far against the day's need; protein, iron, calcium, fibre, vitamin C and sugar with plain-word status ("More needed", "On track", "Over limit"); one practical food tip; a 7-day chart. Plus the latest nutrition check (growth status and warm guidance). |
+| **Clinician Audit** (doctor) | Clinician | Daily intake table for 7 days, every nutrient as amount and % of RDA, the average over logged days, and every saved meal log. Plus measurements, the rule trace, override, and assessment history. Opens even before an assessment exists. |
+| **Kid Mode** (child, 4–10 y) | The child, on the parent's phone | No numbers and no scolding: an "energy tank" that fills up, four meal pictures that tick off, and five "superpowers" that light up (protein = strong muscles, calcium = strong bones, iron = super energy, vitamin C = germ shield, fibre = happy tummy). A 🔊 button reads it aloud for children who cannot read yet. Grown-ups leave by pressing and holding; it stays on after a refresh. |
+
+- Logging: the parent picks the meal (breakfast/lunch/snack/dinner, pre-selected by time of day), adds dishes
+  (photo scan, barcode or search) and saves. The day's totals update straight away.
+- The nutrition check (fuzzy rule engine + explanation) now uses **the whole day's total**, not only the last meal.
+- Endpoint: `GET /api/child/{id}/intake?today=YYYY-MM-DD&days=7`. Which nutrients are tracked, the status
+  bands and the kid-mode unlock level are in `backend/config/intake.yaml`.
+- Days with nothing logged are shown as "no log" and left out of averages: unknown is not the same as "ate nothing".
+
+---
+
 ## 📷 Food Scanner (photo → dishes → nutrients)
 
 In the **Meal Logger** tab, *Scan a Meal Photo* lets a parent take or upload a photo.
@@ -153,3 +174,5 @@ Run `pytest` in `backend/` to verify:
 - `test_food_alerts.py`: Meal totals, added-sugar vs natural sugar, age-specific sodium/sugar/protein alerts, allergens.
 - `test_food_vision.py`: Gemini client with mocked HTTP — retries, backoff, model fallback on 429, key handling.
 - `test_identify.py`: Food scanner endpoints with mocked Gemini and dish DB — validation, matching, alerts.
+- `test_intake.py`: Daily totals across meals, meal slots, % of RDA and status bands, averages over logged days, family privacy.
+- `test_auth.py`, `test_child_api.py`, `test_packaged_*.py`, `test_explainer.py`: login roles and access, child records, barcode lookup, Claude explainer fallback.
