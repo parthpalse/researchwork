@@ -56,7 +56,7 @@
 
 ## Final
 - [x] README.md
-- [x] Run all tests green (100 of 100 tests passed, 2026-12-04)
+- [x] Run all tests green (102 of 102 tests passed, 2026-12-04)
 - [x] Verify frontend build
 
 ## Component 8: Three Modes (Mother, Doctor, Child)
@@ -67,6 +67,8 @@
 - [x] Parent "Today": meals by slot, nutrients so far, food tip, 7-day chart
 - [x] Clinician: 7-day intake table vs ICMR RDA, meal log entries
 - [x] Kid mode: energy tank, meal pictures, superpowers, read aloud, hold-to-exit
+- [x] Kid mode power forms: one form per superpower, Zen Master for a balanced day, transform screen, my week
+- [x] Daily sugar limit uses added sugar (dishes outside NOVA 1), so fruit and milk do not count against it
 - [x] Nutrition check uses the whole day's total
 - [x] `tests/test_intake.py` (9 tests)
 

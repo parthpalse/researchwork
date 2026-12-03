@@ -118,3 +118,8 @@ def test_kid_foods_exist_in_the_dish_dataset():
         assert 5 <= food["grams"] <= 300, food
     factors = [p["factor"] for p in INTAKE_CFG["kid_mode"]["portions"]]
     assert factors == sorted(factors, reverse=True) and all(0 < x <= 1 for x in factors)
+
+
+def test_zen_form_needs_a_sensible_energy_range():
+    zen = INTAKE_CFG["kid_mode"]["zen"]
+    assert 50 <= zen["energy_min_pct"] < 100 < zen["energy_max_pct"] <= 150

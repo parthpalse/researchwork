@@ -299,6 +299,7 @@ export interface IntakeResponse {
     power_unlock_pct: number;
     foods: KidFood[];
     portions: KidPortion[];
+    zen: { energy_min_pct: number; energy_max_pct: number };
   };
   days: IntakeDay[];
   today: IntakeDay;

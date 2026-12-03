@@ -21,7 +21,9 @@ nutrients:
   calcium:   {field: total_calcium_mg,   rda_key: calcium,       unit: mg,   kind: need,  label: Calcium}
   fiber:     {field: total_fiber_g,      rda_key: dietary_fiber, unit: g,    kind: need,  label: Fibre}
   vitamin_c: {field: total_vitamin_c_mg, rda_key: vitamin_c,     unit: mg,   kind: need,  label: Vitamin C}
-  sugar:     {field: total_sugar_g,      rda_key: sugar,         unit: g,    kind: limit, label: Sugar}
+  # The sugar limit (WHO, free sugars) is compared with sugar from dishes outside NOVA group 1, so
+  # the sugar inside whole fruit, plain milk and curd does not count against it.
+  sugar:     {field: total_free_sugar_g, rda_key: sugar,         unit: g,    kind: limit, label: Added sugar}
 
 # Status of a whole day, as % of the daily target (need nutrients).
 # Below low_below_pct -> "low"; above high_above_pct -> "high"; otherwise "good".
@@ -33,6 +35,13 @@ status_bands:
 # Kid mode: a "superpower" lights up once that nutrient reaches this % of the day's target.
 kid_mode:
   power_unlock_pct: 70
+
+  # Power forms: the child's animal powers up one form per superpower unlocked (1-5).
+  # The ultimate form, Zen Master, needs a balanced day, not the most food: all five powers,
+  # energy within this % of the day's need, and sugar within its limit.
+  zen:
+    energy_min_pct: 90
+    energy_max_pct: 130
 
   # "Pick my food" in kid mode: everyday foods a child can tap instead of taking a photo
   # (no photo quota used). dish_id is a row of data/indian_dishes.csv; grams is one usual

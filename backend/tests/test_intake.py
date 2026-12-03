@@ -29,6 +29,20 @@ def _meal(grams=100.0, dish_id="D1"):
 
 # ---------- engine ----------
 
+def test_sugar_limit_counts_added_sugar_not_fruit_or_milk():
+    """The WHO free-sugar limit ignores sugar inside whole fruit and plain milk (NOVA 1)."""
+    targets = daily_targets(60, RDA_CFG, INTAKE_CFG)
+    sweet = {**DISH, "sugars_g": 50.0, "nova_group": 3}
+    lookup = {"FRUIT": DISH, "SWEET": sweet}
+    fruit_day = [{"log_date": "2026-12-04", "meal_slot": "snack", "meals": [_meal(400, "FRUIT")]}]
+    result = build_intake(fruit_day, lookup, date(2026, 12, 4), 1, targets, INTAKE_CFG)
+    assert result["today"]["nutrients"]["sugar"]["amount"] == 0.0  # 40 g of fruit sugar, none added
+    sweet_day = [{"log_date": "2026-12-04", "meal_slot": "snack", "meals": [_meal(100, "SWEET")]}]
+    result = build_intake(sweet_day, lookup, date(2026, 12, 4), 1, targets, INTAKE_CFG)
+    assert result["today"]["nutrients"]["sugar"]["amount"] == 50.0
+    assert result["today"]["nutrients"]["sugar"]["status"] == "over"
+
+
 def test_age_group_and_targets_follow_rda_yaml():
     assert age_group_for(60, RDA_CFG) == "age_4_6"
     assert age_group_for(100, RDA_CFG) == "age_7_9"
@@ -92,8 +106,9 @@ def test_empty_history_has_no_average():
 
 def test_sugar_is_a_limit():
     targets = daily_targets(60, RDA_CFG, INTAKE_CFG)  # sugar limit 25 g
-    logs = [{"log_date": "2026-12-04", "meal_slot": "snack", "meals": [_meal(300)]}]  # 30 g sugar
-    result = build_intake(logs, LOOKUP, date(2026, 12, 4), 1, targets, INTAKE_CFG)
+    logs = [{"log_date": "2026-12-04", "meal_slot": "snack", "meals": [_meal(300, "P1")]}]  # 30 g added sugar
+    processed = {"P1": {**DISH, "nova_group": 3}}
+    result = build_intake(logs, processed, date(2026, 12, 4), 1, targets, INTAKE_CFG)
     assert result["today"]["nutrients"]["sugar"]["status"] == "over"
 
 

@@ -129,6 +129,7 @@ Sign up ─► Setup (child's name + animal → age, height, weight, MUAC → pa
         │
         ├─► 🧒 KID MODE (opens by default)
         │     📸 Snap my food  /  🍽️ Pick my food  →  "How much did you eat?"  →  powers grow, stars unlock
+        │     power forms ⚡→🔥→🌩️→🌪️→🌌→🧘 Zen Master (balanced day) · my week
         │     tap a superpower to learn which foods give it · 🔊 reads aloud · 🔒 grown-ups
         │                       │ parent PIN
         │                       ▼
@@ -141,7 +142,7 @@ Doctor accounts (invite code) open straight into Clinic with a patient list.
 
 | Mode | Who | What it does |
 |---|---|---|
-| **Kid** (default) | The child, 4–10 y | No numbers, no scolding. An energy tank, four meal pictures, five **superpowers** (protein = strong muscles, calcium = strong bones, iron = super energy, vitamin C = germ shield, fibre = happy tummy). The child logs food by **photo** or by tapping one of 12 everyday foods, then says how much they ate (all / half / a little). The app shows which powers that food grew, and any new star. Tapping a power explains it and shows the foods that give it. 🔊 reads every screen aloud. Entries are saved as "added by child". If the photo scanner is unavailable, the child is sent to *Pick my food*. |
+| **Kid** (default) | The child, 4–10 y | No numbers, no scolding. An energy tank, four meal pictures, five **superpowers** (protein = strong muscles, calcium = strong bones, iron = super energy, vitamin C = germ shield, fibre = happy tummy). The child logs food by **photo** or by tapping one of 12 everyday foods, then says how much they ate (all / half / a little). The app shows which powers that food grew, and any new star. Tapping a power explains it and shows the foods that give it. 🔊 reads every screen aloud. Entries are saved as "added by child". If the photo scanner is unavailable, the child is sent to *Pick my food*. **Power forms:** the child's animal powers up one form per superpower unlocked (Spark ⚡ → Blaze 🔥 → Thunder 🌩️ → Storm 🌪️ → Cosmic 🌌), with an original glow, ring and sparks, and a transform screen read aloud. The top form, **Zen Master 🧘**, is earned by a *balanced* day, not by eating the most: all five powers, energy within 90–130 % of the day's need and added sugar within the limit (`kid_mode.zen` in `intake.yaml`). A hint names the next form, and *My week* shows the form reached each day. |
 | **Parent** (behind a 4-digit PIN) | Mother / caregiver | **Today:** what was eaten at each meal vs the day's need, nutrient status in words, one food tip, every entry (with who added it) and delete, a 7-day chart. **Add food:** photo scan with calories, macros and alerts; barcode; search of 20,000 dishes. **Growth:** the latest check in warm words, and "Check now" (measurements + today's food) or "Update measurements". |
 | **Clinic** (from parent mode) | Doctor, via the parent's phone or a doctor account | Patient details, WHO weight-for-height z-score and MUAC band, latest assessment and rule-derived note, dietary risk, 7-day intake vs RDA, assessment history, meal log, full fuzzy-rule trace. Print / save as PDF. Only doctor accounts can override (enforced by the server). |
 

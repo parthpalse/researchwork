@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChildListItem, IntakeResponse } from '../../lib/types';
-import { MEAL_SLOTS, SLOT_INFO } from '../../lib/intake';
-import { Power, childAvatar, powerStates, speak, stopSpeaking } from '../../lib/kid';
+import { MEAL_SLOTS, SLOT_INFO, shortDay } from '../../lib/intake';
+import { HeroAvatar } from '../../components/HeroAvatar';
+import { FORMS, Power, ZEN_LEVEL, childAvatar, formFor, powerStates, speak, stopSpeaking } from '../../lib/kid';
 import { Lock } from 'lucide-react';
 
 interface KidHomeProps {
@@ -56,6 +57,19 @@ export const KidHome: React.FC<KidHomeProps> = ({
   const stars = powers.filter((p) => p.on).length;
   const tooSweet = today.nutrients.sugar?.status === 'over';
   const nextPower = powers.find((p) => !p.on);
+  const { form, blocker } = formFor(intake);
+  const formHint =
+    form.level === ZEN_LEVEL
+      ? 'Perfectly balanced day! You are a Zen Master!'
+      : blocker === 'too-sweet'
+        ? 'Zen Master needs fewer sweets. Try water or fruit!'
+        : blocker === 'more-energy'
+          ? 'Zen Master is next! Fill your energy tank a bit more.'
+          : blocker === 'too-much-energy'
+            ? 'Zen Master is about balance. Your tank is extra full today!'
+            : nextPower
+              ? `Next: ${FORMS[form.level + 1].name}! Unlock ${nextPower.name}.`
+              : '';
 
   const readHome = () => {
     const meals = MEAL_SLOTS.filter((s) => (today.slots[s] || []).length > 0).map((s) => SLOT_INFO[s].label);
@@ -64,6 +78,8 @@ export const KidHome: React.FC<KidHomeProps> = ({
         `Hi ${name}!`,
         tank.text,
         meals.length ? `You had ${meals.join(' and ')} today.` : 'Time for a yummy meal!',
+        form.level > 0 ? `You are in ${form.name} form!` : '',
+        formHint,
         `You have ${stars} of ${powers.length} stars.`,
         nextPower ? `Eat ${nextPower.foods.slice(0, 2).map((f) => f.name).join(' or ')} to unlock ${nextPower.name}!` : 'You unlocked every superpower!',
         tooSweet ? "That's enough sweets for today. Water and fruit are great now!" : '',
@@ -111,6 +127,27 @@ export const KidHome: React.FC<KidHomeProps> = ({
             <Lock className="w-5 h-5" />
           </button>
         </div>
+
+        {/* Power form: the child's animal powers up with every superpower */}
+        <section className="rounded-[2rem] p-5 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white shadow-lg flex items-center gap-5 overflow-hidden" aria-label={`Power form: ${form.name}`}>
+          <HeroAvatar avatar={avatar} level={form.level} size="md" />
+          <div className="flex-1 min-w-0">
+            <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-indigo-200">My power form</div>
+            <div className="text-2xl font-extrabold leading-tight">
+              <span aria-hidden>{form.emoji}</span> {form.name}
+            </div>
+            <div className="flex gap-1.5 mt-2" aria-label={`Form ${form.level} of ${ZEN_LEVEL}`}>
+              {FORMS.slice(1).map((f) => (
+                <span
+                  key={f.level}
+                  title={f.name}
+                  className={`h-2 flex-1 rounded-full ${f.level <= form.level ? (f.level === ZEN_LEVEL ? 'bg-slate-100' : 'bg-amber-300') : 'bg-white/15'}`}
+                />
+              ))}
+            </div>
+            {formHint && <p className="mt-2 text-sm text-indigo-100 leading-snug">{formHint}</p>}
+          </div>
+        </section>
 
         {/* Energy tank */}
         <section className="bg-white rounded-[2rem] shadow-md p-5 space-y-3" aria-label="Energy tank">
@@ -198,6 +235,27 @@ export const KidHome: React.FC<KidHomeProps> = ({
             ))}
           </div>
           <p className="text-center text-xs text-slate-500">Tap a power to learn which foods give it!</p>
+        </section>
+
+        {/* My week: the form reached each day */}
+        <section aria-label="My week" className="space-y-2">
+          <h2 className="text-lg font-bold text-slate-700">My week</h2>
+          <div className="grid grid-cols-7 gap-1.5">
+            {intake.days.map((d) => {
+              const dayForm = d.logged ? formFor(intake, d).form : null;
+              const isToday = d.date === today.date;
+              return (
+                <div
+                  key={d.date}
+                  className={`rounded-2xl py-2 flex flex-col items-center gap-1 ${isToday ? 'bg-white ring-2 ring-amber-300' : 'bg-white/60'}`}
+                  title={dayForm ? dayForm.name : 'Nothing logged'}
+                >
+                  <span className="text-[10px] font-bold text-slate-500">{shortDay(d.date, today.date)}</span>
+                  <span className="text-xl" aria-label={dayForm ? dayForm.name : 'nothing logged'}>{dayForm ? (dayForm.level ? dayForm.emoji : '🙂') : '💤'}</span>
+                </div>
+              );
+            })}
+          </div>
         </section>
 
         {tooSweet && (

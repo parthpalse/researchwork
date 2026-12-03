@@ -33,6 +33,7 @@ class NutrientSummary(BaseModel):
     total_carbs_g: float = Field(0.0, description="Total carbohydrates in grams")
     total_fiber_g: float = Field(0.0, description="Total dietary fiber in grams")
     total_sugar_g: float = Field(0.0, description="Total sugar in grams")
+    total_free_sugar_g: float = Field(0.0, description="Sugar from dishes outside NOVA group 1 (estimate of free sugars)")
     total_calcium_mg: float = Field(0.0, description="Total calcium in milligrams")
     total_iron_mg: float = Field(0.0, description="Total iron in milligrams")
     total_zinc_mg: float = Field(0.0, description="Total zinc in milligrams")
