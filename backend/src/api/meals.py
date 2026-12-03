@@ -5,9 +5,25 @@ from src.auth.users import CurrentUser, get_current_user, check_child_access
 from src.db.connection import get_db
 from src.db.packaged_products import load_products_by_ids
 from src.engine.dietary import calculate_nutrient_summary
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+
+MEAL_SLOTS = ("breakfast", "lunch", "snack", "dinner")
 
 router = APIRouter(prefix="/api", tags=["meals"], dependencies=[Depends(get_current_user)])
+
+async def load_dish_lookup(db, dish_ids: List[str]) -> Dict[str, Dict[str, Any]]:
+    """dish_id -> dish row (per 100 g), from the dishes table and the packaged-food cache."""
+    dish_ids = list(dict.fromkeys(d for d in dish_ids if d))
+    if not dish_ids:
+        return {}
+    placeholders = ",".join("?" for _ in dish_ids)
+    async with db.execute(f"SELECT * FROM dishes WHERE record_id IN ({placeholders})", dish_ids) as cursor:
+        rows = await cursor.fetchall()
+    lookup = {r["record_id"]: dict(r) for r in rows}
+    # Packaged foods scanned by barcode live in their own table
+    lookup.update(await load_products_by_ids([d for d in dish_ids if d not in lookup]))
+    return lookup
+
 
 @router.post("/meal-log")
 async def add_meal_log(payload: Dict[str, Any] = Body(...), user: CurrentUser = Depends(get_current_user)):
@@ -15,7 +31,16 @@ async def add_meal_log(payload: Dict[str, Any] = Body(...), user: CurrentUser = 
     and persist log to database."""
     child_id = payload.get("child_id")
     meals = payload.get("meals", [])
+    # The app sends the parent's local date; UTC would put an early-morning breakfast in India on yesterday
     log_date = payload.get("date") or datetime.now(timezone.utc).date().isoformat()
+    meal_slot = payload.get("meal_slot")
+
+    try:
+        date.fromisoformat(log_date)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=422, detail="date must be YYYY-MM-DD")
+    if meal_slot is not None and meal_slot not in MEAL_SLOTS:
+        raise HTTPException(status_code=422, detail=f"meal_slot must be one of: {', '.join(MEAL_SLOTS)}")
 
     if not child_id:
         raise HTTPException(status_code=422, detail="child_id is required")
@@ -26,26 +51,19 @@ async def add_meal_log(payload: Dict[str, Any] = Body(...), user: CurrentUser = 
 
     async with get_db() as db:
         await check_child_access(db, child_id, user)
-        # Fetch matching dishes in one query
-        placeholders = ",".join("?" for _ in dish_ids)
-        query = f"SELECT * FROM dishes WHERE record_id IN ({placeholders})"
-        async with db.execute(query, dish_ids) as cursor:
-            rows = await cursor.fetchall()
-
-        dish_lookup = {r["record_id"]: dict(r) for r in rows}
-        # Packaged foods scanned by barcode live in their own table
-        dish_lookup.update(await load_products_by_ids([d for d in dish_ids if d not in dish_lookup]))
+        dish_lookup = await load_dish_lookup(db, dish_ids)
 
         # Calculate comprehensive nutrient summary
         nutrients = calculate_nutrient_summary(meals, dish_lookup)
 
         # Store in database
         await db.execute("""
-            INSERT INTO meal_logs (child_id, log_date, meals_json, nutrient_summary_json, created_at)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO meal_logs (child_id, log_date, meal_slot, meals_json, nutrient_summary_json, created_at)
+            VALUES (?, ?, ?, ?, ?, ?)
         """, (
             child_id,
             log_date,
+            meal_slot,
             json.dumps(meals),
             json.dumps(nutrients),
             datetime.now(timezone.utc).isoformat()
@@ -55,6 +73,7 @@ async def add_meal_log(payload: Dict[str, Any] = Body(...), user: CurrentUser = 
     return {
         "child_id": child_id,
         "date": log_date,
+        "meal_slot": meal_slot,
         "meals_count": len(meals),
         "nutrient_summary": nutrients
     }

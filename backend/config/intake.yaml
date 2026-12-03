@@ -1,0 +1,35 @@
+# Daily intake tracking: "how much has the child eaten?"
+# Used by GET /api/child/{id}/intake (parent Today card, clinician 7-day table, kid mode).
+# Daily targets come from rda_children.yaml; this file only says which ones to show and how.
+
+history_days: 7          # default length of the day-by-day history
+max_history_days: 31     # longest history one request may ask for
+
+# Meal slots a parent can log, in the order of the day.
+# Logs saved before slots existed (or without one) are grouped as "other".
+meal_slots: [breakfast, lunch, snack, dinner]
+
+# Nutrients tracked per day.
+#   field:   key in the nutrient summary (src/engine/dietary.py)
+#   rda_key: key under rda_values in rda_children.yaml
+#   kind:    need  = aim to reach the target
+#            limit = stay below the target (an upper limit, e.g. WHO free sugars)
+nutrients:
+  energy:    {field: total_energy_kcal,  rda_key: energy_kcal,   unit: kcal, kind: need,  label: Energy}
+  protein:   {field: total_protein_g,    rda_key: protein,       unit: g,    kind: need,  label: Protein}
+  iron:      {field: total_iron_mg,      rda_key: iron,          unit: mg,   kind: need,  label: Iron}
+  calcium:   {field: total_calcium_mg,   rda_key: calcium,       unit: mg,   kind: need,  label: Calcium}
+  fiber:     {field: total_fiber_g,      rda_key: dietary_fiber, unit: g,    kind: need,  label: Fibre}
+  vitamin_c: {field: total_vitamin_c_mg, rda_key: vitamin_c,     unit: mg,   kind: need,  label: Vitamin C}
+  sugar:     {field: total_sugar_g,      rda_key: sugar,         unit: g,    kind: limit, label: Sugar}
+
+# Status of a whole day, as % of the daily target (need nutrients).
+# Below low_below_pct -> "low"; above high_above_pct -> "high"; otherwise "good".
+# Limit nutrients: above 100 % -> "over"; otherwise "ok".
+status_bands:
+  low_below_pct: 60
+  high_above_pct: 130
+
+# Kid mode: a "superpower" lights up once that nutrient reaches this % of the day's target.
+kid_mode:
+  power_unlock_pct: 70

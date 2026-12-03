@@ -72,7 +72,7 @@ async def get_child_overview(child_id: str, user: CurrentUser = Depends(get_curr
             trace_row = await cursor.fetchone()
 
         async with db.execute("""
-            SELECT id, log_date, meals_json, nutrient_summary_json, created_at
+            SELECT id, log_date, meal_slot, meals_json, nutrient_summary_json, created_at
             FROM meal_logs WHERE child_id = ? ORDER BY id DESC LIMIT ?
         """, (child_id, RECENT_MEAL_LOGS)) as cursor:
             log_rows = await cursor.fetchall()
@@ -105,6 +105,7 @@ async def get_child_overview(child_id: str, user: CurrentUser = Depends(get_curr
             {
                 "id": r["id"],
                 "log_date": r["log_date"],
+                "meal_slot": r["meal_slot"],
                 "meals": json.loads(r["meals_json"]),
                 "nutrient_summary": json.loads(r["nutrient_summary_json"] or "null"),
                 "created_at": r["created_at"],
