@@ -8,6 +8,8 @@ from src.engine.dietary import calculate_nutrient_summary
 from datetime import date, datetime, timezone
 
 MEAL_SLOTS = ("breakfast", "lunch", "snack", "dinner")
+# Who logged it: the child in kid mode, or a parent
+LOG_SOURCES = ("child", "parent")
 
 router = APIRouter(prefix="/api", tags=["meals"], dependencies=[Depends(get_current_user)])
 
@@ -34,6 +36,7 @@ async def add_meal_log(payload: Dict[str, Any] = Body(...), user: CurrentUser = 
     # The app sends the parent's local date; UTC would put an early-morning breakfast in India on yesterday
     log_date = payload.get("date") or datetime.now(timezone.utc).date().isoformat()
     meal_slot = payload.get("meal_slot")
+    source = payload.get("source") or "parent"
 
     try:
         date.fromisoformat(log_date)
@@ -41,6 +44,8 @@ async def add_meal_log(payload: Dict[str, Any] = Body(...), user: CurrentUser = 
         raise HTTPException(status_code=422, detail="date must be YYYY-MM-DD")
     if meal_slot is not None and meal_slot not in MEAL_SLOTS:
         raise HTTPException(status_code=422, detail=f"meal_slot must be one of: {', '.join(MEAL_SLOTS)}")
+    if source not in LOG_SOURCES:
+        raise HTTPException(status_code=422, detail=f"source must be one of: {', '.join(LOG_SOURCES)}")
 
     if not child_id:
         raise HTTPException(status_code=422, detail="child_id is required")
@@ -57,26 +62,45 @@ async def add_meal_log(payload: Dict[str, Any] = Body(...), user: CurrentUser = 
         nutrients = calculate_nutrient_summary(meals, dish_lookup)
 
         # Store in database
-        await db.execute("""
-            INSERT INTO meal_logs (child_id, log_date, meal_slot, meals_json, nutrient_summary_json, created_at)
-            VALUES (?, ?, ?, ?, ?, ?)
+        async with db.execute("""
+            INSERT INTO meal_logs (child_id, log_date, meal_slot, source, meals_json, nutrient_summary_json, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            RETURNING id
         """, (
             child_id,
             log_date,
             meal_slot,
+            source,
             json.dumps(meals),
             json.dumps(nutrients),
             datetime.now(timezone.utc).isoformat()
-        ))
+        )) as cursor:
+            log_id = (await cursor.fetchone())["id"]
         await db.commit()
 
     return {
+        "id": log_id,
         "child_id": child_id,
         "date": log_date,
         "meal_slot": meal_slot,
+        "source": source,
         "meals_count": len(meals),
         "nutrient_summary": nutrients
     }
+
+@router.delete("/meal-log/{log_id}")
+async def delete_meal_log(log_id: int, user: CurrentUser = Depends(get_current_user)):
+    """Remove a wrong entry (e.g. a mis-scanned photo or a food tapped by mistake in kid mode)."""
+    async with get_db() as db:
+        async with db.execute("SELECT child_id FROM meal_logs WHERE id = ?", (log_id,)) as cursor:
+            row = await cursor.fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Meal log not found")
+        await check_child_access(db, row["child_id"], user)  # 404 for other families' logs
+        await db.execute("DELETE FROM meal_logs WHERE id = ?", (log_id,))
+        await db.commit()
+    return {"deleted": log_id}
+
 
 @router.get("/dishes/search")
 async def search_dishes(q: str = "", category: Optional[str] = None, limit: int = 25):

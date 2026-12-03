@@ -8,14 +8,14 @@ from src.models.child import ChildInput
 
 router = APIRouter(prefix="/api", tags=["child"])
 
-RECENT_MEAL_LOGS = 10
+RECENT_MEAL_LOGS = 30
 
 
 @router.get("/children")
 async def list_children(user: CurrentUser = Depends(get_current_user)):
     """Parents: their own children. Clinicians: every child. Newest first, with latest risk."""
     query = """
-        SELECT c.child_id, c.age_months, c.sex, c.updated_at,
+        SELECT c.child_id, c.age_months, c.sex, c.updated_at, c.nickname, c.avatar,
                (SELECT t.final_risk_level FROM traces t WHERE t.child_id = c.child_id ORDER BY t.id DESC LIMIT 1) AS risk,
                (SELECT t.clinician_override FROM traces t WHERE t.child_id = c.child_id ORDER BY t.id DESC LIMIT 1) AS override
         FROM children c
@@ -31,6 +31,7 @@ async def list_children(user: CurrentUser = Depends(get_current_user)):
             rows = await cursor.fetchall()
     return [
         {"child_id": r["child_id"], "age_months": r["age_months"], "sex": r["sex"],
+         "nickname": r["nickname"], "avatar": r["avatar"],
          "updated_at": r["updated_at"], "latest_risk": r["override"] or r["risk"]}
         for r in rows
     ]
@@ -45,14 +46,16 @@ async def save_child(child: ChildInput, user: CurrentUser = Depends(get_current_
         await check_child_access(db, child.child_id, user, allow_new=True)
         # owner_id is set only when the child is created; updates never change the owner
         await db.execute("""
-            INSERT INTO children (child_id, age_months, sex, weight_kg, height_cm, muac_cm, growth_trend, updated_at, owner_id)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO children (child_id, age_months, sex, weight_kg, height_cm, muac_cm, growth_trend, updated_at, owner_id,
+                                  nickname, avatar)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(child_id) DO UPDATE SET
                 age_months = excluded.age_months, sex = excluded.sex, weight_kg = excluded.weight_kg,
                 height_cm = excluded.height_cm, muac_cm = excluded.muac_cm,
-                growth_trend = excluded.growth_trend, updated_at = excluded.updated_at
+                growth_trend = excluded.growth_trend, updated_at = excluded.updated_at,
+                nickname = excluded.nickname, avatar = excluded.avatar
         """, (child.child_id, child.age_months, child.sex, child.weight_kg, child.height_cm,
-              child.muac_cm, child.growth_trend.value, now, user.user_id))
+              child.muac_cm, child.growth_trend.value, now, user.user_id, child.nickname, child.avatar))
         await db.commit()
     return {"child_id": child.child_id, "saved_at": now}
 
@@ -72,7 +75,7 @@ async def get_child_overview(child_id: str, user: CurrentUser = Depends(get_curr
             trace_row = await cursor.fetchone()
 
         async with db.execute("""
-            SELECT id, log_date, meal_slot, meals_json, nutrient_summary_json, created_at
+            SELECT id, log_date, meal_slot, source, meals_json, nutrient_summary_json, created_at
             FROM meal_logs WHERE child_id = ? ORDER BY id DESC LIMIT ?
         """, (child_id, RECENT_MEAL_LOGS)) as cursor:
             log_rows = await cursor.fetchall()
@@ -99,6 +102,8 @@ async def get_child_overview(child_id: str, user: CurrentUser = Depends(get_curr
             "height_cm": child["height_cm"],
             "muac_cm": child["muac_cm"],
             "growth_trend": child["growth_trend"],
+            "nickname": child["nickname"],
+            "avatar": child["avatar"],
         },
         "latest_assessment": latest,
         "meal_logs": [
@@ -106,6 +111,7 @@ async def get_child_overview(child_id: str, user: CurrentUser = Depends(get_curr
                 "id": r["id"],
                 "log_date": r["log_date"],
                 "meal_slot": r["meal_slot"],
+                "source": r["source"],
                 "meals": json.loads(r["meals_json"]),
                 "nutrient_summary": json.loads(r["nutrient_summary_json"] or "null"),
                 "created_at": r["created_at"],

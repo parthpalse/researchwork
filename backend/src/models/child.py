@@ -3,8 +3,8 @@ Pydantic models for Child data.
 """
 from enum import Enum
 import datetime
-from typing import Literal, List
-from pydantic import BaseModel, Field
+from typing import Literal, List, Optional
+from pydantic import BaseModel, Field, field_validator
 
 
 class GrowthTrend(str, Enum):
@@ -32,8 +32,17 @@ class ChildInput(BaseModel):
     muac_cm: float = Field(..., gt=0, description="Mid-upper arm circumference in centimeters")
     growth_trend: GrowthTrend = Field(..., description="Recent growth trend")
     recent_weight_history: List[WeightReading] = Field(default_factory=list, description="Recent weight readings")
+    # Friendly profile for kid mode: a first name or nickname (no full name needed) and an animal emoji
+    nickname: Optional[str] = Field(None, max_length=30, description="Child's first name or nickname")
+    avatar: Optional[str] = Field(None, max_length=16, description="Avatar emoji chosen by the child")
 
     model_config = {"from_attributes": True}
+
+    @field_validator("nickname", "avatar")
+    @classmethod
+    def _blank_to_none(cls, value: Optional[str]) -> Optional[str]:
+        value = (value or "").strip()
+        return value or None
 
 
 class ChildRecord(ChildInput):

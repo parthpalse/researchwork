@@ -33,3 +33,24 @@ status_bands:
 # Kid mode: a "superpower" lights up once that nutrient reaches this % of the day's target.
 kid_mode:
   power_unlock_pct: 70
+
+  # "Pick my food" in kid mode: everyday foods a child can tap instead of taking a photo
+  # (no photo quota used). dish_id is a row of data/indian_dishes.csv; grams is one usual
+  # child portion. The child then says how much they ate: all, half or a little.
+  foods:
+    - {key: roti,   emoji: "🫓", label: Roti,   dish_id: IND-001726, grams: 40}
+    - {key: rice,   emoji: "🍚", label: Rice,   dish_id: IND-001094, grams: 100}
+    - {key: dal,    emoji: "🥣", label: Dal,    dish_id: IND-009575, grams: 120}
+    - {key: egg,    emoji: "🥚", label: Egg,    dish_id: IND-004856, grams: 50}
+    - {key: milk,   emoji: "🥛", label: Milk,   dish_id: IND-003345, grams: 200}
+    - {key: curd,   emoji: "🍶", label: Curd,   dish_id: IND-002663, grams: 100}
+    - {key: banana, emoji: "🍌", label: Banana, dish_id: IND-003666, grams: 100}
+    - {key: apple,  emoji: "🍎", label: Apple,  dish_id: IND-003631, grams: 100}
+    - {key: orange, emoji: "🍊", label: Orange, dish_id: IND-003946, grams: 100}
+    - {key: greens, emoji: "🥬", label: Palak,  dish_id: IND-015362, grams: 80}
+    - {key: rajma,  emoji: "🫘", label: Rajma,  dish_id: IND-008959, grams: 100}
+    - {key: sweet,  emoji: "🍬", label: Sweets, dish_id: IND-010528, grams: 15}
+  portions:
+    - {key: all,    emoji: "😋", label: "All of it", factor: 1.0}
+    - {key: half,   emoji: "🙂", label: "Half",      factor: 0.5}
+    - {key: little, emoji: "🤏", label: "A little",  factor: 0.25}
