@@ -64,17 +64,62 @@ async def explain_trace(trace: dict) -> dict:
         logger.error("Claude returned invalid JSON, using fallback.")
         return _fallback_explanation(trace)
 
-def _fallback_explanation(trace: dict) -> dict:
-    risk = trace.get("final_risk_level", "Unknown")
-    rules = trace.get("rules_fired", [])
-    rule_ids = [r.get("rule_id") for r in rules]
+# Used when Claude is unavailable (no key, error, refusal). Built only from the trace, like the
+# Claude path: warm wording for parents, no scores or confidence numbers in the parent text.
+_PARENT_MESSAGES = {
+    "low": "Your child's growth looks on track. Keep offering a variety of home-cooked foods.",
+    "moderate": ("Your child's growth needs a little extra care right now. Small changes to everyday meals "
+                 "can help, and a check-up with your doctor is a good idea."),
+    "high": ("Your child may need some extra support with growth and nutrition. Please show the clinic "
+             "summary to your doctor or anganwadi worker soon. You are doing the right thing by checking."),
+}
+_GAP_STEPS = {
+    "protein": "Add a bowl of dal, curd or an egg to one meal today.",
+    "iron": "Add green leafy vegetables, ragi or rajma to one meal today.",
+}
+_EXCESS_STEPS = {
+    "sugar": "Swap one sweet snack or drink for a fruit today.",
+    "gi": "Choose whole wheat roti, dalia or millets instead of white bread or sweets for one meal today.",
+    "nova": "Swap one packaged snack for fruit, roasted chana or a home-made snack today.",
+}
 
-    msg = "We've noticed some areas where the child's nutrition could use a little extra attention."
-    if risk == "Low":
-        msg = "Everything looks to be on a great track! Keep up the good work."
+
+def _fallback_explanation(trace: dict) -> dict:
+    risk = str(trace.get("final_risk_level") or "unknown").lower()
+    rule_ids = [r.get("rule_id") for r in trace.get("rules_fired", [])]
+    dietary = trace.get("dietary_risk") or {}
+    gaps = dietary.get("nutrient_gaps") or []
+    excess = dietary.get("excess_nutrients") or []
+    meta = trace.get("_metadata") or {}
+
+    step = "Offer one extra serving of vegetables or fruit today."
+    for gap in gaps:
+        key = next((k for k in _GAP_STEPS if k in gap), None)
+        if key:
+            step = _GAP_STEPS[key]
+            break
+    else:
+        for item in excess:
+            key = next((k for k in _EXCESS_STEPS if k in item), None)
+            if key:
+                step = _EXCESS_STEPS[key]
+                break
+
+    whz = meta.get("weight_for_height_z")
+    whz_text = f"{whz:.2f}" if isinstance(whz, (int, float)) else "n/a"
+    confidence = float(trace.get("final_confidence") or 0)
+    note = (
+        f"Fallback summary (AI explanation unavailable). Risk {risk}, CF {confidence:.2f}. "
+        f"Rules fired: {', '.join(map(str, rule_ids)) or 'none'}. WHZ {whz_text}"
+    )
+    note += f", MUAC band {meta.get('muac_risk_band', 'n/a')}."
+    if dietary:
+        note += f" Dietary gaps: {', '.join(gaps) or 'none'}; excess: {', '.join(excess) or 'none'}."
+    else:
+        note += " No meals included."
 
     return {
-        "parent_message": msg,
-        "suggested_next_step": "Try incorporating one extra serving of vegetables today.",
-        "clinician_note": f"Fallback explanation used. Rules fired: {rule_ids}"
+        "parent_message": _PARENT_MESSAGES.get(risk, "Thank you for checking. Keep offering a variety of home-cooked foods."),
+        "suggested_next_step": step,
+        "clinician_note": note,
     }
