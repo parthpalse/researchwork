@@ -46,6 +46,17 @@ export function shortDay(iso: string, todayIso: string): string {
   return d.toLocaleDateString(undefined, { weekday: 'short' });
 }
 
+// A server timestamp (UTC) shown as the parent's local day
+export function localDay(timestamp: string): string {
+  const d = new Date(timestamp);
+  return isNaN(d.getTime()) ? timestamp.slice(0, 10) : longDay(localDateISO(d));
+}
+
+// How a nutrient reads inside a sentence ("vitamin C", not "vitamin c")
+export function nutrientWord(key: string, label: string): string {
+  return key === 'vitamin_c' ? 'vitamin C' : label.toLowerCase();
+}
+
 export function longDay(iso: string): string {
   const d = new Date(`${iso}T00:00:00`);
   return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });

@@ -1,6 +1,6 @@
 import React from 'react';
 import { IntakeResponse } from '../lib/types';
-import { FOOD_IDEAS, SLOT_INFO, formatAmount, lowestNeeds } from '../lib/intake';
+import { FOOD_IDEAS, SLOT_INFO, formatAmount, lowestNeeds, nutrientWord } from '../lib/intake';
 import { CalendarCheck, Lightbulb } from 'lucide-react';
 
 interface TodayIntakeProps {
@@ -34,7 +34,7 @@ export const TodayIntake: React.FC<TodayIntakeProps> = ({ intake, childLabel }) 
     tip = `Nothing logged yet today. Add breakfast to start ${childLabel}'s day.`;
   } else if (needs.length > 0) {
     tip = `For the next meal, add some ${needs
-      .map((n) => `${intake.targets[n].label.toLowerCase()} (${FOOD_IDEAS[n]})`)
+      .map((n) => `${nutrientWord(n, intake.targets[n].label)} (${FOOD_IDEAS[n]})`)
       .join(' and ')}.`;
   } else if (energy.pct < intake.status_bands.low_below_pct) {
     tip = `Good variety so far. About ${formatAmount(remaining, 'kcal')} still to go today — a regular meal will cover it.`;

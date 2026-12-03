@@ -56,7 +56,7 @@
 
 ## Final
 - [x] README.md
-- [x] Run all tests green (93 of 93 tests passed, 2026-12-04)
+- [x] Run all tests green (100 of 100 tests passed, 2026-12-04)
 - [x] Verify frontend build
 
 ## Component 8: Three Modes (Mother, Doctor, Child)
@@ -69,3 +69,11 @@
 - [x] Kid mode: energy tank, meal pictures, superpowers, read aloud, hold-to-exit
 - [x] Nutrition check uses the whole day's total
 - [x] `tests/test_intake.py` (9 tests)
+
+## Component 9: One flow, three modes (UX redesign)
+- [x] Setup after sign-up: child's name + animal, details in plain words, parent PIN
+- [x] Kid mode is the home screen: snap or pick food, "how much?", powers grow, learn about each power, read aloud
+- [x] Parent mode behind a PIN: Today / Add food / Growth, delete entries, switch or add child, auto-lock
+- [x] Clinic mode from parent mode; doctor accounts get a patient list; print summary
+- [x] Backend: nickname/avatar, log source, delete log, kid food list (`test_profiles.py`)
+- [x] Fallback explanation follows the risk level and meals (was always "needs attention")

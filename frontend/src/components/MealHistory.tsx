@@ -33,6 +33,7 @@ export const MealHistory: React.FC<MealHistoryProps> = ({ mealLogs, title, empty
               <div className="flex items-center justify-between gap-3">
                 <span className="font-semibold text-slate-700">
                   <span aria-hidden>{slot.emoji}</span> {longDay(log.log_date)} · {slot.label}
+                  {log.source === 'child' && <span className="ml-1.5 text-[10px] font-medium text-amber-700">logged by child</span>}
                 </span>
                 <span className="text-[11px] text-slate-400 whitespace-nowrap">
                   {log.nutrient_summary ? `${Math.round(log.nutrient_summary.total_energy_kcal)} kcal · ` : ''}

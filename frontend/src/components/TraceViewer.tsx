@@ -7,12 +7,15 @@ interface TraceViewerProps {
   trace: TraceObject;
   traceId?: number;
   onOverrideSuccess?: (newRisk: string) => void;
+  // Only clinician accounts may override (the server enforces this too)
+  canOverride?: boolean;
 }
 
 export const TraceViewer: React.FC<TraceViewerProps> = ({
   trace,
   traceId,
   onOverrideSuccess,
+  canOverride = true,
 }) => {
   const [overrideLevel, setOverrideLevel] = useState(trace.final_risk_level || 'moderate');
   const [reason, setReason] = useState('');
@@ -153,7 +156,7 @@ export const TraceViewer: React.FC<TraceViewerProps> = ({
       </div>
 
       {/* 4. Clinician Override Panel */}
-      {traceId && (
+      {traceId && canOverride && (
         <form
           onSubmit={handleOverride}
           className="bg-amber-50/50 p-5 rounded-2xl border border-amber-200 shadow-sm space-y-3"

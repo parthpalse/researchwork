@@ -15,6 +15,7 @@ import {
   ChildListItem,
   IntakeResponse,
   MealSlot,
+  LogSource,
 } from './types';
 
 const BASE_URL = '/api';
@@ -73,7 +74,8 @@ export async function logMeals(
   childId: string,
   meals: MealEntry[],
   date?: string,
-  mealSlot?: MealSlot
+  mealSlot?: MealSlot,
+  source: LogSource = 'parent'
 ): Promise<MealLogResponse> {
   const response = await apiFetch(`${BASE_URL}/meal-log`, {
     method: 'POST',
@@ -85,6 +87,7 @@ export async function logMeals(
       meals,
       date,
       meal_slot: mealSlot,
+      source,
     }),
   });
 
@@ -266,4 +269,11 @@ export async function getIntake(childId: string, today: string, days?: number): 
   }
 
   return response.json();
+}
+
+export async function deleteMealLog(logId: number): Promise<void> {
+  const response = await apiFetch(`${BASE_URL}/meal-log/${logId}`, { method: 'DELETE' });
+  if (!response.ok) {
+    throw new Error(await errorDetail(response, 'Could not remove this entry.'));
+  }
 }

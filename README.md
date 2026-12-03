@@ -118,24 +118,43 @@ it from the browser (PWA). Every push to `main` redeploys. Step-by-step: [DEPLOY
 
 ---
 
-## 👪 Three Modes: Mother, Doctor, Child
+## 👪 One App, Three Modes: Child, Parent, Clinic
 
-The app answers one question for three people: **how much is this child eating, and is it enough?**
-Every meal logged on a day is added up into that day's total and compared with the ICMR 2020
-daily needs for the child's age (`backend/config/rda_children.yaml`).
+The app answers one question: **how much is this child eating, and is it enough?** Every meal logged
+on a day is added up and compared with the ICMR 2020 daily needs for the child's age
+(`backend/config/rda_children.yaml`).
 
-| Mode | Who | What they see |
+```
+Sign up ─► Setup (child's name + animal → age, height, weight, MUAC → parent PIN)
+        │
+        ├─► 🧒 KID MODE (opens by default)
+        │     📸 Snap my food  /  🍽️ Pick my food  →  "How much did you eat?"  →  powers grow, stars unlock
+        │     tap a superpower to learn which foods give it · 🔊 reads aloud · 🔒 grown-ups
+        │                       │ parent PIN
+        │                       ▼
+        ├─► 👩 PARENT MODE    Today · Add food · Growth      (switch child, add child, back to Kid mode)
+        │                       │ "Clinic" button
+        │                       ▼
+        └─► 🩺 CLINIC MODE    one-page summary for the doctor, printable
+Doctor accounts (invite code) open straight into Clinic with a patient list.
+```
+
+| Mode | Who | What it does |
 |---|---|---|
-| **Today** (parent) | Mother / caregiver | What the child ate at breakfast, lunch, snack and dinner; energy so far against the day's need; protein, iron, calcium, fibre, vitamin C and sugar with plain-word status ("More needed", "On track", "Over limit"); one practical food tip; a 7-day chart. Plus the latest nutrition check (growth status and warm guidance). |
-| **Clinician Audit** (doctor) | Clinician | Daily intake table for 7 days, every nutrient as amount and % of RDA, the average over logged days, and every saved meal log. Plus measurements, the rule trace, override, and assessment history. Opens even before an assessment exists. |
-| **Kid Mode** (child, 4–10 y) | The child, on the parent's phone | No numbers and no scolding: an "energy tank" that fills up, four meal pictures that tick off, and five "superpowers" that light up (protein = strong muscles, calcium = strong bones, iron = super energy, vitamin C = germ shield, fibre = happy tummy). A 🔊 button reads it aloud for children who cannot read yet. Grown-ups leave by pressing and holding; it stays on after a refresh. |
+| **Kid** (default) | The child, 4–10 y | No numbers, no scolding. An energy tank, four meal pictures, five **superpowers** (protein = strong muscles, calcium = strong bones, iron = super energy, vitamin C = germ shield, fibre = happy tummy). The child logs food by **photo** or by tapping one of 12 everyday foods, then says how much they ate (all / half / a little). The app shows which powers that food grew, and any new star. Tapping a power explains it and shows the foods that give it. 🔊 reads every screen aloud. Entries are saved as "added by child". If the photo scanner is unavailable, the child is sent to *Pick my food*. |
+| **Parent** (behind a 4-digit PIN) | Mother / caregiver | **Today:** what was eaten at each meal vs the day's need, nutrient status in words, one food tip, every entry (with who added it) and delete, a 7-day chart. **Add food:** photo scan with calories, macros and alerts; barcode; search of 20,000 dishes. **Growth:** the latest check in warm words, and "Check now" (measurements + today's food) or "Update measurements". |
+| **Clinic** (from parent mode) | Doctor, via the parent's phone or a doctor account | Patient details, WHO weight-for-height z-score and MUAC band, latest assessment and rule-derived note, dietary risk, 7-day intake vs RDA, assessment history, meal log, full fuzzy-rule trace. Print / save as PDF. Only doctor accounts can override (enforced by the server). |
 
-- Logging: the parent picks the meal (breakfast/lunch/snack/dinner, pre-selected by time of day), adds dishes
-  (photo scan, barcode or search) and saves. The day's totals update straight away.
-- The nutrition check (fuzzy rule engine + explanation) now uses **the whole day's total**, not only the last meal.
-- Endpoint: `GET /api/child/{id}/intake?today=YYYY-MM-DD&days=7`. Which nutrients are tracked, the status
-  bands and the kid-mode unlock level are in `backend/config/intake.yaml`.
-- Days with nothing logged are shown as "no log" and left out of averages: unknown is not the same as "ate nothing".
+- The PIN is a child lock stored (hashed) on the device; the account itself is protected by the
+  Supabase password. Parent or clinic mode left in the background for 3 minutes locks back to kid
+  mode. "Forgot PIN?" signs out; signing in again sets a new PIN.
+- Endpoints: `GET /api/child/{id}/intake?today=YYYY-MM-DD&days=7`, `DELETE /api/meal-log/{id}`;
+  `POST /api/meal-log` takes `meal_slot` and `source` (`child` / `parent`); children have an optional
+  `nickname` and `avatar`. Kid foods, portions, tracked nutrients and status bands live in
+  `backend/config/intake.yaml`.
+- Days with nothing logged are shown as "no log" and left out of averages.
+- Without a Claude key, the explanation falls back to a template that follows the risk level and the
+  meals (it no longer tells every child they need attention).
 
 ---
 
@@ -175,4 +194,5 @@ Run `pytest` in `backend/` to verify:
 - `test_food_vision.py`: Gemini client with mocked HTTP — retries, backoff, model fallback on 429, key handling.
 - `test_identify.py`: Food scanner endpoints with mocked Gemini and dish DB — validation, matching, alerts.
 - `test_intake.py`: Daily totals across meals, meal slots, % of RDA and status bands, averages over logged days, family privacy.
+- `test_profiles.py`: Child nickname/avatar, who logged a meal, deleting a log (own family only), kid food list exists in the dataset.
 - `test_auth.py`, `test_child_api.py`, `test_packaged_*.py`, `test_explainer.py`: login roles and access, child records, barcode lookup, Claude explainer fallback.

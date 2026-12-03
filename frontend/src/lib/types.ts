@@ -15,6 +15,8 @@ export interface ChildInput {
   muac_cm: number;
   growth_trend: GrowthTrend;
   recent_weight_history?: WeightReading[];
+  nickname?: string | null;
+  avatar?: string | null;
 }
 
 export interface MealEntry {
@@ -122,6 +124,7 @@ export interface MealLogRecord {
   id: number;
   log_date: string;
   meal_slot: MealSlot | null;
+  source: LogSource | null;
   meals: MealEntry[];
   nutrient_summary: NutrientSummary | null;
   created_at: string;
@@ -137,9 +140,11 @@ export interface ChildOverview {
 }
 
 export interface MealLogResponse {
+  id: number;
   child_id: string;
   date: string;
   meal_slot: MealSlot | null;
+  source: LogSource;
   meals_count: number;
   nutrient_summary: NutrientSummary;
 }
@@ -248,6 +253,8 @@ export interface ChildListItem {
   child_id: string;
   age_months: number;
   sex: Sex;
+  nickname: string | null;
+  avatar: string | null;
   updated_at: string;
   latest_risk: string | null;
 }
@@ -288,7 +295,11 @@ export interface IntakeResponse {
   meal_slots: MealSlot[];
   targets: Record<string, IntakeTarget>;
   status_bands: { low_below_pct: number; high_above_pct: number };
-  kid_mode: { power_unlock_pct: number };
+  kid_mode: {
+    power_unlock_pct: number;
+    foods: KidFood[];
+    portions: KidPortion[];
+  };
   days: IntakeDay[];
   today: IntakeDay;
   period: {
@@ -296,4 +307,22 @@ export interface IntakeResponse {
     days_logged: number;
     average: Record<string, IntakeAmount> | null;
   };
+}
+
+export type LogSource = 'child' | 'parent';
+
+// Everyday foods a child can tap in kid mode (backend/config/intake.yaml)
+export interface KidFood {
+  key: string;
+  emoji: string;
+  label: string;
+  dish_id: string;
+  grams: number;
+}
+
+export interface KidPortion {
+  key: string;
+  emoji: string;
+  label: string;
+  factor: number;
 }

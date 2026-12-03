@@ -65,8 +65,20 @@ export const AuthScreen: React.FC = () => {
             <HeartPulse className="w-7 h-7" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-slate-900">NutriScan</h1>
-            <p className="text-xs text-slate-500">Trust-First AI Nutrition Risk System</p>
+            <h1 className="text-2xl font-bold text-slate-900">NutriScan</h1>
+            <p className="text-sm text-slate-600">How much is my child eating, and is it enough?</p>
+          </div>
+          <div className="grid grid-cols-3 gap-2 w-full pt-1">
+            {[
+              ['🧒', 'Kids snap food & earn stars'],
+              ['👩', 'Parents see the day & week'],
+              ['🩺', 'Doctors get the summary'],
+            ].map(([emoji, text]) => (
+              <div key={text} className="bg-white rounded-2xl border border-slate-100 px-2 py-2.5 text-center">
+                <div className="text-2xl" aria-hidden>{emoji}</div>
+                <div className="text-[11px] leading-tight text-slate-600 mt-1">{text}</div>
+              </div>
+            ))}
           </div>
         </div>
 
@@ -100,13 +112,13 @@ export const AuthScreen: React.FC = () => {
                       type="button"
                       onClick={() => setRole(r)}
                       aria-pressed={role === r}
-                      className={`py-2.5 rounded-xl border font-semibold capitalize transition-colors ${
+                      className={`py-2.5 rounded-xl border font-semibold transition-colors ${
                         role === r
                           ? 'bg-emerald-600 border-emerald-600 text-white'
                           : 'bg-white border-slate-200 text-slate-600'
                       }`}
                     >
-                      {r}
+                      {r === 'parent' ? 'Parent / family' : 'Doctor / clinic'}
                     </button>
                   ))}
                 </div>
@@ -153,7 +165,7 @@ export const AuthScreen: React.FC = () => {
                   onChange={(e) => setInviteCode(e.target.value)}
                   className={inputClass}
                 />
-                <p className="text-[11px] text-slate-400 mt-1">Given to you by the project team.</p>
+                <p className="text-[11px] text-slate-400 mt-1">Doctor accounts see all children, so they need a code from the project team.</p>
               </div>
             )}
 

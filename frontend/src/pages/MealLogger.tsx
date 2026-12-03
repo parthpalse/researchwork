@@ -4,7 +4,7 @@ import { DishSearch } from '../components/DishSearch';
 import { FoodCamera } from '../components/FoodCamera';
 import { PackagedFoodLookup } from '../components/PackagedFoodLookup';
 import { MEAL_SLOTS, SLOT_INFO } from '../lib/intake';
-import { Trash2, Apple, HeartPulse, Check } from 'lucide-react';
+import { Trash2, Apple, Check } from 'lucide-react';
 
 interface MealLoggerProps {
   ageMonths: number;
@@ -13,9 +13,7 @@ interface MealLoggerProps {
   mealSlot: MealSlot;
   onMealSlotChange: (slot: MealSlot) => void;
   onSaveMeals: () => void;
-  onRunAssessment: () => void;
   saving: boolean;
-  assessing: boolean;
   savedNote: string | null;
   // The day so far (rendered below the logger)
   todayCard?: React.ReactNode;
@@ -28,9 +26,7 @@ export const MealLogger: React.FC<MealLoggerProps> = ({
   mealSlot,
   onMealSlotChange,
   onSaveMeals,
-  onRunAssessment,
   saving,
-  assessing,
   savedNote,
   todayCard,
 }) => {
@@ -38,7 +34,6 @@ export const MealLogger: React.FC<MealLoggerProps> = ({
   const handleAddScannedMeals = (entries: MealEntry[]) => onMealsChange([...meals, ...entries]);
   const handleRemoveMeal = (index: number) => onMealsChange(meals.filter((_, i) => i !== index));
   const slotLabel = SLOT_INFO[mealSlot].label;
-  const busy = saving || assessing;
 
   return (
     <div className="space-y-6">
@@ -112,27 +107,14 @@ export const MealLogger: React.FC<MealLoggerProps> = ({
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <button
-            onClick={onSaveMeals}
-            disabled={busy || meals.length === 0}
-            className="flex items-center justify-center gap-2 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-2xl text-xs shadow-md shadow-emerald-600/10 transition-colors disabled:opacity-40"
-          >
-            <Check className="w-4 h-4" />
-            {saving ? 'Saving...' : `Save to ${slotLabel}`}
-          </button>
-          <button
-            onClick={onRunAssessment}
-            disabled={busy}
-            className="flex items-center justify-center gap-2 py-3 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-2xl text-xs transition-colors disabled:opacity-40"
-          >
-            <HeartPulse className="w-4 h-4" />
-            {assessing ? 'Checking...' : meals.length > 0 ? 'Save & check nutrition' : "Check today's nutrition"}
-          </button>
-        </div>
-        <p className="text-[11px] text-slate-400">
-          The nutrition check uses everything logged today together with the child's measurements.
-        </p>
+        <button
+          onClick={onSaveMeals}
+          disabled={saving || meals.length === 0}
+          className="w-full flex items-center justify-center gap-2 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-2xl text-sm shadow-md shadow-emerald-600/10 transition-colors disabled:opacity-40"
+        >
+          <Check className="w-4 h-4" />
+          {saving ? 'Saving...' : `Save to ${slotLabel}`}
+        </button>
       </div>
 
       {todayCard}

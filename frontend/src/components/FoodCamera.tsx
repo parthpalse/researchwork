@@ -22,7 +22,7 @@ interface ScanRow {
   possibleMatch: boolean;
 }
 
-function resizeImage(file: File): Promise<string> {
+export function resizeImage(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
