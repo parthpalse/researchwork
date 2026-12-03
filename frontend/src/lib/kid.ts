@@ -1,4 +1,4 @@
-import { ChildInput, ChildListItem, IntakeResponse } from './types';
+import { ChildInput, ChildListItem, IntakeDay, IntakeResponse } from './types';
 
 export const AVATARS = ['🦁', '🐼', '🐯', '🦊', '🐸', '🐰', '🐶', '🐱', '🐵', '🦄', '🐻', '🐧'];
 export const DEFAULT_AVATAR = '🦁';
@@ -86,12 +86,52 @@ export const POWERS: Power[] = [
   },
 ];
 
-export function powerStates(intake: IntakeResponse) {
+export function powerStates(intake: IntakeResponse, day: IntakeDay = intake.today) {
   const unlockAt = intake.kid_mode.power_unlock_pct;
   return POWERS.filter((p) => intake.targets[p.key]).map((p) => {
-    const pct = intake.today.nutrients[p.key]?.pct ?? 0;
+    const pct = day.nutrients[p.key]?.pct ?? 0;
     return { ...p, pct, on: pct >= unlockAt, progress: Math.min(pct / unlockAt, 1) };
   });
+}
+
+// Power forms: the child's animal powers up one form per superpower (original design).
+// Level 6, Zen Master, needs a balanced day: all powers, energy in range, sweets within limit.
+export interface Form {
+  level: number;
+  name: string;
+  emoji: string;
+  shout: string; // read aloud on transformation
+}
+
+export const FORMS: Form[] = [
+  { level: 0, name: 'Normal', emoji: '🙂', shout: 'Eat yummy food to power up!' },
+  { level: 1, name: 'Spark', emoji: '⚡', shout: 'went SPARK!' },
+  { level: 2, name: 'Blaze', emoji: '🔥', shout: 'went BLAZE!' },
+  { level: 3, name: 'Thunder', emoji: '🌩️', shout: 'went THUNDER!' },
+  { level: 4, name: 'Storm', emoji: '🌪️', shout: 'went STORM!' },
+  { level: 5, name: 'Cosmic', emoji: '🌌', shout: 'went COSMIC!' },
+  { level: 6, name: 'Zen Master', emoji: '🧘', shout: 'reached ZEN MASTER! A perfectly balanced day!' },
+];
+export const ZEN_LEVEL = 6;
+
+export type ZenBlocker = 'more-energy' | 'too-much-energy' | 'too-sweet' | null;
+
+export function formFor(intake: IntakeResponse, day: IntakeDay = intake.today): { form: Form; blocker: ZenBlocker } {
+  const powers = powerStates(intake, day);
+  const on = powers.filter((p) => p.on).length;
+  if (on < powers.length) return { form: FORMS[Math.min(on, 5)], blocker: null };
+
+  const { energy_min_pct, energy_max_pct } = intake.kid_mode.zen;
+  const energy = day.nutrients.energy?.pct ?? 0;
+  const blocker: ZenBlocker =
+    day.nutrients.sugar?.status === 'over'
+      ? 'too-sweet'
+      : energy < energy_min_pct
+        ? 'more-energy'
+        : energy > energy_max_pct
+          ? 'too-much-energy'
+          : null;
+  return { form: blocker ? FORMS[5] : FORMS[ZEN_LEVEL], blocker };
 }
 
 // Read text aloud for children who cannot read yet

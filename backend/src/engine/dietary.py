@@ -29,6 +29,9 @@ def calculate_nutrient_summary(
         "total_carbs_g": 0.0,
         "total_fiber_g": 0.0,
         "total_sugar_g": 0.0,
+        # Estimate of WHO "free sugars": sugar from dishes that are not NOVA group 1. NOVA 1 is
+        # whole fruit, plain milk, curd, vegetables and pulses, whose sugars are intrinsic.
+        "total_free_sugar_g": 0.0,
         "total_calcium_mg": 0.0,
         "total_iron_mg": 0.0,
         "total_zinc_mg": 0.0,
@@ -83,6 +86,8 @@ def calculate_nutrient_summary(
 
         nova = int(dish.get("nova_group", 1) or 1)
         nova_counts[nova] = nova_counts.get(nova, 0.0) + servings
+        if nova != 1:
+            totals["total_free_sugar_g"] += float(dish.get("sugars_g", 0.0) or 0.0) * factor
 
     # Weighted Glycemic Index by carbohydrate contribution
     if total_carbs_for_gi > 0:
@@ -100,7 +105,7 @@ def calculate_nutrient_summary(
     # Round all scalar sums for clean readability
     for k in [
         "total_energy_kcal", "total_protein_g", "total_fat_g", "total_carbs_g",
-        "total_fiber_g", "total_sugar_g", "total_calcium_mg", "total_iron_mg",
+        "total_fiber_g", "total_sugar_g", "total_free_sugar_g", "total_calcium_mg", "total_iron_mg",
         "total_zinc_mg", "total_vitamin_c_mg", "total_thiamin_mg", "total_folate_mcg"
     ]:
         totals[k] = round(totals[k], 2)

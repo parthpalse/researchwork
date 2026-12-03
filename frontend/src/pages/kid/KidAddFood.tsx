@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { IntakeResponse, KidFood, MealEntry } from '../../lib/types';
 import { identifyFood } from '../../lib/api';
 import { resizeImage } from '../../components/FoodCamera';
-import { powerStates, speak, stopSpeaking } from '../../lib/kid';
+import { formFor, powerStates, speak, stopSpeaking } from '../../lib/kid';
+import { HeroAvatar } from '../../components/HeroAvatar';
 import { X } from 'lucide-react';
 
 export type KidStart = { kind: 'photo'; file: File } | { kind: 'pick' };
@@ -10,6 +11,7 @@ export type KidStart = { kind: 'photo'; file: File } | { kind: 'pick' };
 interface KidAddFoodProps {
   start: KidStart;
   name: string;
+  avatar: string;
   ageMonths: number;
   intake: IntakeResponse;
   // Saves the entries (as logged by the child) and returns the updated day
@@ -54,7 +56,7 @@ const BigButton: React.FC<{ onClick: () => void; className?: string; children: R
   </button>
 );
 
-export const KidAddFood: React.FC<KidAddFoodProps> = ({ start, name, ageMonths, intake, onLog, onClose }) => {
+export const KidAddFood: React.FC<KidAddFoodProps> = ({ start, name, avatar, ageMonths, intake, onLog, onClose }) => {
   const [step, setStep] = useState<Step>(start.kind === 'photo' ? { s: 'looking', photo: null } : { s: 'pick' });
   const foods = intake.kid_mode.foods;
   const portions = intake.kid_mode.portions;
@@ -232,7 +234,11 @@ export const KidAddFood: React.FC<KidAddFoodProps> = ({ start, name, ageMonths, 
   const newStars = grown.filter((p) => p.isNew);
   const nowTooSweet = step.after.today.nutrients.sugar?.status === 'over' && step.before.today.nutrients.sugar?.status !== 'over';
   const tankUp = Math.min(step.after.today.nutrients.energy?.pct ?? 0, 100);
+  const formBefore = formFor(step.before).form;
+  const formAfter = formFor(step.after).form;
+  const poweredUp = formAfter.level > formBefore.level;
   const sayYay = [
+    poweredUp ? `${name} ${formAfter.shout}` : '',
     newStars.length ? `Wow ${name}! New star for ${newStars.map((p) => p.name).join(' and ')}!` : `Yummy, ${name}!`,
     grown.length ? `${step.pending.title} gave you ${grown.map((p) => p.name).join(', ')}.` : '',
     nowTooSweet ? "That's enough sweets for today. Try water or fruit next!" : '',
@@ -243,10 +249,20 @@ export const KidAddFood: React.FC<KidAddFoodProps> = ({ start, name, ageMonths, 
   return (
     <Shell onClose={onClose}>
       <div className="flex flex-col items-center text-center gap-4 pt-2">
-        <span className="text-8xl animate-pop" aria-hidden>{newStars.length ? '🌟' : '🎉'}</span>
-        <p className="text-3xl font-extrabold text-slate-800">
-          {newStars.length ? 'New star!' : 'Yummy!'}
-        </p>
+        {poweredUp ? (
+          <div className="w-full rounded-[2rem] bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 py-8 flex flex-col items-center gap-4 shadow-xl">
+            <HeroAvatar avatar={avatar} level={formAfter.level} size="xl" transforming />
+            <p className="text-3xl font-extrabold text-white text-center px-4 animate-pop">
+              <span aria-hidden>{formAfter.emoji}</span> {formAfter.name.toUpperCase()}!
+            </p>
+            <p className="text-indigo-200 font-bold">{name} powered up!</p>
+          </div>
+        ) : (
+          <>
+            <span className="text-8xl animate-pop" aria-hidden>{newStars.length ? '🌟' : '🎉'}</span>
+            <p className="text-3xl font-extrabold text-slate-800">{newStars.length ? 'New star!' : 'Yummy!'}</p>
+          </>
+        )}
         <button onClick={() => speak(sayYay)} className="px-4 py-2 rounded-full bg-white shadow text-base font-bold text-sky-700">
           🔊 Read it to me
         </button>

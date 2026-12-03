@@ -297,6 +297,7 @@ const FamilyApp: React.FC<AppProps> = ({ me, onSignOut }) => {
         <KidAddFood
           start={kidFlow}
           name={kidName}
+          avatar={childAvatar(child)}
           ageMonths={child.age_months}
           intake={intake}
           onLog={(meals) => saveMeals(meals, slotForTime(), 'child')}
