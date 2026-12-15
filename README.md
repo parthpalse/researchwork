@@ -40,12 +40,15 @@ an informative **parent mode** behind a PIN, and a printable **clinic mode** for
    message; it never decides the risk.
 2. **Hand-rolled explainable fuzzy inference**: transparent membership functions and the MYCIN combination
    rule instead of black-box ML. Every rule fired, its firing strength and certainty are stored.
-3. **Two kinds of risk**: anthropometric (WHO weight-for-height z-score, MUAC, growth trend) and dietary
-   (what was actually eaten vs ICMR 2020 RDA).
-4. **No magic numbers**: thresholds, certainty factors, RDA tables, kid-mode foods, suggestion rules and the
+3. **Two kinds of risk**: anthropometric (age-appropriate WHO growth z-score, MUAC, growth trend) and dietary
+   (what was actually eaten vs ICMR 2020 RDA). The z-score is computed from WHO's official LMS tables
+   (`backend/data/who/`): weight-for-height (WHO 2006) up to 5 years, BMI-for-age (WHO 2006 / 2007) after.
+4. **Danger signs come first**: MUAC < 11.5 cm or z < −3 sets the result to high on its own, and the final
+   level is the most severe one with combined CF ≥ 0.5, so a severe sign is never outvoted by milder rules.
+5. **No magic numbers**: thresholds, certainty factors, RDA tables, kid-mode foods, suggestion rules and the
    sample week all live in `backend/config/*.yaml`.
-5. **Non-punitive communication**: no red/green blaming or confidence numbers for parents or children.
-6. **Full clinical traceability**: clinicians see every step and can override a result with a logged reason.
+6. **Non-punitive communication**: no red/green blaming or confidence numbers for parents or children.
+7. **Full clinical traceability**: clinicians see every step and can override a result with a logged reason.
 
 ---
 
@@ -72,7 +75,7 @@ Doctor accounts (invite code) open straight into Clinic with a patient list.
 |---|---|---|
 | **Kid** (default) | The child, 4–10 y | No numbers, no scolding. An energy tank, four meal pictures and five **superpowers** (protein = strong muscles, calcium = strong bones, iron = super energy, vitamin C = germ shield, fibre = happy tummy). The child logs food by **photo** or by tapping one of 12 everyday foods, then says how much they ate (all / half / a little), and sees which powers grew. **Power forms:** the child's animal powers up one form per superpower (Spark ⚡ → Blaze 🔥 → Thunder 🌩️ → Storm 🌪️ → Cosmic 🌌), with an original glow and a transform screen. The top form, **Zen Master 🧘**, needs a *balanced* day, not the most food: all five powers, energy within 90–130 % of the need and added sugar within the limit. *My week* shows the form reached each day. Screens, food names and read-aloud in **English, Hindi or Marathi**. A friendly **meal reminder** appears when a meal's time has passed with nothing logged. |
 | **Parent** (4-digit PIN) | Mother / caregiver | **Today:** each meal vs the day's need, nutrient status in words, and **why** for each nutrient (the ICMR target, the band rules and how much each meal gave). **What to add next:** everyday foods that fill today's lowest nutrients without going over energy or added sugar, logged in one tap. Every entry with who added it, and delete. **Add food:** photo scan, barcode, search of 20,000 dishes. **Week:** 7-day chart and a printable **weekly report** (days each need was met, what to work on, what is going well). **Growth:** the latest check in warm words, **Why this result?** (the expert-system trace), *Check now* and *Update measurements*. **Menu:** switch, add or remove a child, add a sample child, change name or animal, kid-mode language, meal reminders (times, calendar file with daily alarms, notifications while open), change PIN. |
-| **Clinic** (from parent mode, or a doctor account) | Doctor | Patient details, WHO weight-for-height z-score and MUAC band, latest assessment and rule-derived note, dietary risk, weekly report, 7-day intake vs RDA, assessment history, meal log, full fuzzy-rule trace. Print / save as PDF. Only doctor accounts can override (enforced by the server). |
+| **Clinic** (from parent mode, or a doctor account) | Doctor | Patient details, WHO growth z-score (weight-for-height or BMI-for-age by age), BMI and MUAC band, danger signs, latest assessment and rule-derived note, dietary risk, weekly report, 7-day intake vs RDA, assessment history, meal log, full fuzzy-rule trace. Print / save as PDF. Only doctor accounts can override (enforced by the server). |
 
 - The PIN is a child lock stored (hashed) on the device; the account is protected by the Supabase password.
   Parent or clinic mode left in the background for 3 minutes locks back to kid mode. *Forgot PIN?* signs out.
@@ -129,7 +132,7 @@ cd backend
 python -m venv .venv && .venv/Scripts/activate      # macOS/Linux: source .venv/bin/activate
 pip install uv && uv pip install -r pyproject.toml --extra dev   # same installer as the Dockerfile
 cp .env.example .env                                # then fill in the keys below
-python -m pytest -q                                 # 112 tests
+python -m pytest -q                                 # 125 tests
 python -m uvicorn src.main:app --reload --port 8000  # API docs: http://localhost:8000/docs
 ```
 
@@ -195,7 +198,7 @@ researchwork/
 │   │   ├── llm/           # Claude explainer (template fallback), Gemini food vision
 │   │   ├── models/        # Pydantic v2 models
 │   │   └── main.py
-│   └── tests/             # pytest suite (112 tests)
+│   └── tests/             # pytest suite (125 tests)
 ├── frontend/
 │   └── src/
 │       ├── pages/         # Onboarding, AuthScreen, kid/ (KidHome, KidAddFood), parent/ (ParentMode),
@@ -210,11 +213,14 @@ researchwork/
 
 ## 🔬 Tests
 
-`cd backend && python -m pytest -q` (112 tests, all passing):
-- `test_fuzzy.py`, `test_rules.py`: fuzzification, firing strengths, MYCIN CF combination.
-- `test_zscore.py`: WHO LMS weight-for-height z-score and MUAC classification.
+`cd backend && python -m pytest -q` (125 tests, all passing):
+- `test_fuzzy.py`, `test_rules.py`: fuzzification, firing strengths, MYCIN CF combination, severity-priority
+  decision, danger signs.
+- `test_zscore.py`: WHO weight-for-height and BMI-for-age z-scores against the official tables, indicator
+  choice by age and height, MUAC classification.
 - `test_dietary.py`: nutrient aggregation, ICMR RDA percentages, weighted GI, NOVA classification.
-- `test_trace.py`, `test_api.py`: end-to-end trace, assessment, history and clinician override endpoints.
+- `test_trace.py`, `test_api.py`: end-to-end trace (school-age child, missing z-score, severe MUAC never
+  outvoted), assessment, history and clinician override endpoints.
 - `test_intake.py`: daily totals across meals, meal slots, per-meal shares, status bands, averages over logged
   days, added-sugar limit, ICMR age groups, family privacy.
 - `test_suggest_demo.py`: food suggestions (lowest gap first, sugar and energy limits, each food fills its own
@@ -230,6 +236,8 @@ researchwork/
 ## ⚠️ Limitations
 
 - **Not a medical diagnosis.** It flags risk and explains why; a doctor decides.
+- **Expert CFs and fuzzy boundaries** come from WHO cut-offs and the developers' judgement; they have not been
+  elicited from or validated with clinicians yet.
 - **Portions are estimates**: typical child portions, or grams estimated from a photo; parents can correct them.
 - **Added sugar is estimated** from the dish's NOVA group; the dataset has no free-sugar column.
 - **Photo recognition** depends on a free Gemini quota (20 requests/day) and on the dish being in the dataset.

@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 @dataclass
 class Rule:
@@ -80,17 +80,53 @@ def combine_conclusions(fired_rules: List[Dict]) -> Dict[str, Dict[str, float]]:
             
     return combined
 
-def determine_final_risk(combined: Dict[str, Dict[str, float]]) -> Tuple[str, float]:
-    """Pick the risk level with highest combined CF across all categories.
-    Returns (risk_level, confidence)."""
-    best_level = "normal"
-    max_cf = 0.0
-    
-    # If there are multiple categories (e.g. general risk, dietary risk), we find the highest overall risk signal.
-    for category, levels in combined.items():
+def flatten_combined(combined: Dict[str, Dict[str, float]]) -> Dict[str, float]:
+    """Merge the per-category CFs into one {level: cf}, MYCIN-combining a level
+    that appears in several categories (e.g. risk/high and dietary_risk/high)."""
+    flat: Dict[str, float] = {}
+    for levels in combined.values():
         for level, cf in levels.items():
-            if cf > max_cf:
-                max_cf = cf
-                best_level = level
-                
-    return best_level, max_cf
+            flat[level] = flat[level] + cf * (1 - flat[level]) if level in flat else cf
+    return flat
+
+
+DEFAULT_DECISION = {"method": "severity_priority", "severity_order": ["high", "moderate", "low"], "min_cf": 0.5}
+
+
+def determine_final_risk(
+    combined: Dict[str, Dict[str, float]], policy: Optional[Dict[str, Any]] = None
+) -> Tuple[str, float, str]:
+    """Choose the final risk level from the combined CFs.
+
+    severity_priority (default): the most severe level whose combined CF reaches
+    min_cf wins, so a well-supported 'high' is not outvoted by a stronger 'low'.
+    If no level reaches min_cf, the level with the highest CF is taken.
+    max_cf: simply the level with the highest CF.
+    Returns (risk_level, confidence, chosen_by) where chosen_by is 'severity' or 'max_cf'.
+    """
+    policy = policy or DEFAULT_DECISION
+    flat = flatten_combined(combined)
+    if not flat:
+        return "low", 0.0, "none"
+    if policy.get("method", "severity_priority") == "severity_priority":
+        min_cf = float(policy.get("min_cf", 0.5))
+        for level in policy.get("severity_order", DEFAULT_DECISION["severity_order"]):
+            if flat.get(level, 0.0) >= min_cf:
+                return level, flat[level], "severity"
+    level = max(flat, key=lambda k: flat[k])
+    return level, flat[level], "max_cf"
+
+
+def check_danger_signs(values: Dict[str, Optional[float]], config: Dict) -> List[Dict[str, Any]]:
+    """Single-indicator WHO cut-offs (thresholds.yaml danger_signs) that override the
+    fuzzy result. Returns the signs present: {id, field, value, below, level, cf, reason}."""
+    present = []
+    for sign in config.get("danger_signs", []):
+        value = values.get(sign["field"])
+        if value is not None and value < float(sign["below"]):
+            present.append({
+                "id": sign["id"], "field": sign["field"], "value": round(float(value), 2),
+                "below": float(sign["below"]), "level": sign["level"],
+                "cf": float(sign["cf"]), "reason": sign["reason"],
+            })
+    return present

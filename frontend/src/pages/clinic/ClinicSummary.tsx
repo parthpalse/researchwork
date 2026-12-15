@@ -8,6 +8,7 @@ import { MealHistory } from '../../components/MealHistory';
 import { IntakeTable } from '../../components/IntakeTable';
 import { WeeklyReport } from '../../components/WeeklyReport';
 import { RiskBadge } from '../../components/RiskBadge';
+import { growthZ } from '../../lib/growth';
 import { Stethoscope, History, FileText, ArrowLeft, ClipboardList, Salad, Printer, Loader2 } from 'lucide-react';
 
 interface ClinicSummaryProps {
@@ -41,7 +42,7 @@ export const ClinicSummary: React.FC<ClinicSummaryProps> = ({ child, assessment,
   }, [child.child_id]);
 
   const meta = currentTrace?._metadata;
-  const whz = meta?.weight_for_height_z;
+  const growth = growthZ(meta);
 
   return (
     <div className="min-h-screen bg-slate-100 print:bg-white">
@@ -82,7 +83,8 @@ export const ClinicSummary: React.FC<ClinicSummaryProps> = ({ child, assessment,
                 ['Weight', `${child.weight_kg} kg`],
                 ['MUAC', `${child.muac_cm} cm`],
                 ['Growth trend (parent)', child.growth_trend],
-                ['Weight-for-height z', whz !== undefined ? whz.toFixed(2) : '—'],
+                [`${growth.label} (WHO)`, growth.z !== null ? growth.z.toFixed(2) : '—'],
+                ...(meta?.bmi ? [['BMI', `${meta.bmi} kg/m²`]] : []),
                 ['MUAC band', meta?.muac_risk_band ? MUAC_WORDS[meta.muac_risk_band] ?? meta.muac_risk_band : '—'],
               ].map(([label, value]) => (
                 <div key={label}>

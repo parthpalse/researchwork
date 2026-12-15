@@ -1,4 +1,4 @@
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 def triangular_mf(x: float, a: float, b: float, c: float) -> float:
     """Triangular membership function. a=left foot, b=peak, c=right foot.
@@ -78,13 +78,15 @@ def fuzzify_categorical(value: str, category_map: Dict[str, Dict[str, float]]) -
         return {k: v for k, v in category_map[value].items() if v > 0}
     return {}
 
-def fuzzify_child_inputs(weight_for_height_z: float, muac_cm: float, growth_trend: str, config: Dict) -> Dict[str, Dict[str, float]]:
-    """Fuzzify all anthropometric inputs. Returns dict of {field_name: {set: membership}}."""
+def fuzzify_child_inputs(growth_z: Optional[float], muac_cm: float, growth_trend: str, config: Dict) -> Dict[str, Dict[str, float]]:
+    """Fuzzify all anthropometric inputs. Returns dict of {field_name: {set: membership}}.
+    growth_z is the age-appropriate WHO z-score; when it is None (no WHO table covers
+    the child) it is left out, so no rule that needs it can fire on missing evidence."""
     result = {}
     fuzzy_sets_config = config.get("fuzzy_sets", {})
     
-    if "weight_for_height_z" in fuzzy_sets_config:
-        result["weight_for_height_z"] = fuzzify_value(weight_for_height_z, fuzzy_sets_config["weight_for_height_z"])
+    if growth_z is not None and "growth_z" in fuzzy_sets_config:
+        result["growth_z"] = fuzzify_value(growth_z, fuzzy_sets_config["growth_z"])
         
     if "muac_cm" in fuzzy_sets_config:
         result["muac_cm"] = fuzzify_value(muac_cm, fuzzy_sets_config["muac_cm"])

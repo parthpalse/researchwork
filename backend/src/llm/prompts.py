@@ -8,7 +8,10 @@ achievable next step (never a restrictive rule).
 Respond with a JSON object containing:
 - parent_message: A warm, plain-language explanation for the parent
 - suggested_next_step: One small, actionable, positive step
-- clinician_note: A technical summary referencing rule IDs, for the clinician view"""
+- clinician_note: A technical summary referencing rule IDs, for the clinician view
+
+If danger_signs is not empty, the clinician_note must name each sign (its id and reason), and the
+parent_message must gently recommend seeing a doctor or health worker soon."""
 
 FOOD_VISION_PROMPT = """You identify food in a photo of a meal for an Indian child (ages 4-10).
 Our nutrition database only knows foods as BASE INGREDIENT + COOKING METHOD + COOKING FAT,
