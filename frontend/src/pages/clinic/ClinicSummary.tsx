@@ -6,6 +6,7 @@ import { localDay } from '../../lib/intake';
 import { TraceViewer } from '../../components/TraceViewer';
 import { MealHistory } from '../../components/MealHistory';
 import { IntakeTable } from '../../components/IntakeTable';
+import { WeeklyReport } from '../../components/WeeklyReport';
 import { RiskBadge } from '../../components/RiskBadge';
 import { Stethoscope, History, FileText, ArrowLeft, ClipboardList, Salad, Printer, Loader2 } from 'lucide-react';
 
@@ -146,7 +147,10 @@ export const ClinicSummary: React.FC<ClinicSummaryProps> = ({ child, assessment,
         )}
 
         {intake ? (
-          <IntakeTable intake={intake} />
+          <>
+            <WeeklyReport intake={intake} childLabel={childName(child, 'The child')} />
+            <IntakeTable intake={intake} />
+          </>
         ) : (
           <div className="bg-white p-5 rounded-2xl border border-slate-200 flex justify-center">
             <Loader2 className="w-5 h-5 text-emerald-600 animate-spin" />

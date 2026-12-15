@@ -1,4 +1,5 @@
 import { ChildInput, ChildListItem, IntakeDay, IntakeResponse } from './types';
+import { LANGS, Lang } from './i18n';
 
 export const AVATARS = ['🦁', '🐼', '🐯', '🦊', '🐸', '🐰', '🐶', '🐱', '🐵', '🦄', '🐻', '🐧'];
 export const DEFAULT_AVATAR = '🦁';
@@ -134,11 +135,20 @@ export function formFor(intake: IntakeResponse, day: IntakeDay = intake.today): 
   return { form: blocker ? FORMS[5] : FORMS[ZEN_LEVEL], blocker };
 }
 
-// Read text aloud for children who cannot read yet
-export function speak(text: string) {
+// Read text aloud for children who cannot read yet, in the kid-mode language.
+// Uses a voice for that language when the phone has one (Marathi falls back to a Hindi voice).
+export function speak(text: string, lang: Lang = 'en') {
   if (!('speechSynthesis' in window)) return;
   window.speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
+  const code = LANGS.find((l) => l.key === lang)?.speech ?? 'en-IN';
+  const voices = window.speechSynthesis.getVoices();
+  const voice =
+    voices.find((v) => v.lang.replace('_', '-') === code) ??
+    (lang === 'mr' ? voices.find((v) => v.lang.startsWith('hi')) : undefined) ??
+    voices.find((v) => v.lang.startsWith(code.slice(0, 2)));
+  u.lang = voice?.lang ?? code;
+  if (voice) u.voice = voice;
   u.rate = 0.9;
   u.pitch = 1.15;
   window.speechSynthesis.speak(u);

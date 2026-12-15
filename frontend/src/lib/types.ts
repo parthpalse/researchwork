@@ -284,6 +284,8 @@ export interface IntakeDay {
   logged: boolean;
   // Dish names per slot; 'other' holds logs saved without a slot
   slots: Record<string, string[]>;
+  // How much of each nutrient each meal gave: slot -> nutrient -> amount
+  slot_amounts: Record<string, Record<string, number>>;
   nutrients: Record<string, IntakeAmount>;
   nutrient_summary: NutrientSummary | null;
 }
@@ -308,6 +310,20 @@ export interface IntakeResponse {
     days_logged: number;
     average: Record<string, IntakeAmount> | null;
   };
+  // What to add next today, aimed at the lowest nutrients (backend/config/suggestions.yaml)
+  suggestions: FoodSuggestion[];
+}
+
+export interface FoodSuggestion {
+  nutrient: string;
+  food_key: string;
+  label: string;
+  emoji: string;
+  dish_id: string;
+  grams: number;
+  kcal: number;
+  gives_pct: number; // % of today's target for `nutrient` in one portion
+  also_helps: string[];
 }
 
 export type LogSource = 'child' | 'parent';

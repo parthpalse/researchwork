@@ -5,7 +5,7 @@ import { savePin } from '../lib/pin';
 import { AVATARS, DEFAULT_AVATAR } from '../lib/kid';
 import { ChildDetailsForm } from '../components/ChildDetailsForm';
 import { PinPad } from '../components/PinPad';
-import { ArrowLeft, ArrowRight, HeartPulse } from 'lucide-react';
+import { ArrowLeft, ArrowRight, FlaskConical, HeartPulse, Loader2 } from 'lucide-react';
 
 interface OnboardingProps {
   userId: string;
@@ -13,6 +13,7 @@ interface OnboardingProps {
   needsPin: boolean; // no parent PIN on this device yet
   onDone: (child: ChildInput) => void;
   onCancel?: () => void;
+  onSample?: () => Promise<void>; // try the app with a sample child and a week of meals
 }
 
 type Step = 'welcome' | 'name' | 'details' | 'pin' | 'pin-confirm';
@@ -23,7 +24,7 @@ const MODES = [
   { emoji: '🩺', title: 'Clinic mode', text: 'Inside parent mode: a full summary and history to show your doctor.' },
 ];
 
-export const Onboarding: React.FC<OnboardingProps> = ({ userId, firstTime, needsPin, onDone, onCancel }) => {
+export const Onboarding: React.FC<OnboardingProps> = ({ userId, firstTime, needsPin, onDone, onCancel, onSample }) => {
   const [step, setStep] = useState<Step>(firstTime ? 'welcome' : 'name');
   const [nickname, setNickname] = useState('');
   const [avatar, setAvatar] = useState(DEFAULT_AVATAR);
@@ -103,6 +104,31 @@ export const Onboarding: React.FC<OnboardingProps> = ({ userId, firstTime, needs
             >
               Set up for my child <ArrowRight className="w-4 h-4" />
             </button>
+            {onSample && (
+              <div className="space-y-2">
+                <button
+                  onClick={async () => {
+                    setBusy(true);
+                    setError(null);
+                    try {
+                      await onSample();
+                    } catch (e) {
+                      setError(e instanceof Error ? e.message : 'Could not create the sample child.');
+                      setBusy(false);
+                    }
+                  }}
+                  disabled={busy}
+                  className="w-full flex items-center justify-center gap-2 py-3 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-2xl disabled:opacity-60"
+                >
+                  {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <FlaskConical className="w-4 h-4" />}
+                  {busy ? 'Setting up a sample week...' : 'First, try it with a sample child'}
+                </button>
+                <p className="text-[11px] text-slate-400 text-center">
+                  A sample child with a week of meals, so you can look around. Remove it any time in parent mode.
+                </p>
+                {error && <div className="text-xs text-rose-700 bg-rose-50 p-2.5 rounded-xl">{error}</div>}
+              </div>
+            )}
           </div>
         )}
 

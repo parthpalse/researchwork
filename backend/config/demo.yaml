@@ -1,0 +1,41 @@
+# Sample child for demos: POST /api/demo-child creates this child for the signed-in parent
+# with a realistic week of meals, so every screen (kid forms, week chart, weekly report,
+# clinic summary) has data at once. Foods are keys from config/suggestions.yaml or the
+# kid-mode foods in config/intake.yaml; grams is the amount eaten.
+
+child:
+  nickname: Riya
+  avatar: "🦊"
+  age_months: 78
+  sex: F
+  weight_kg: 18.6
+  height_cm: 114.0
+  muac_cm: 14.8
+  growth_trend: stable
+
+# One entry per day, oldest first; the last entry is today. An empty day = nothing logged.
+# The pattern is deliberate: iron is often low, one day has sweets, one day is missed.
+week:
+  - breakfast: [[milk, 200], [poha, 120]]
+    lunch: [[roti, 80], [dal, 120], [rice, 100]]
+    snack: [[banana, 100]]
+    dinner: [[roti, 80], [moong_dal, 120], [curd, 100]]
+  - breakfast: [[milk, 200], [roti, 40]]
+    lunch: [[rice, 150], [dal, 120]]
+    snack: [[sweet, 30], [apple, 100]]
+    dinner: [[roti, 80], [rajma, 100]]
+  - {}
+  - breakfast: [[ragi, 150], [milk, 150]]
+    lunch: [[roti, 80], [greens, 80], [dal, 120]]
+    snack: [[guava, 100]]
+    dinner: [[rice, 120], [rajma, 100], [curd, 100]]
+  - breakfast: [[milk, 200], [poha, 120]]
+    lunch: [[rice, 150], [dal, 100]]
+    snack: [[sweet, 15], [banana, 100]]
+    dinner: [[roti, 80], [paneer, 40]]
+  - breakfast: [[egg, 50], [roti, 40], [milk, 200]]
+    lunch: [[roti, 80], [kala_chana, 60], [rice, 100]]
+    snack: [[orange, 100], [peanuts, 20]]
+    dinner: [[rice, 120], [dal, 120], [curd, 100]]
+  - breakfast: [[milk, 200], [poha, 120]]
+    lunch: [[roti, 80], [dal, 120]]

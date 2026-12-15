@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { IntakeResponse, KidFood, MealEntry } from '../../lib/types';
 import { identifyFood } from '../../lib/api';
 import { resizeImage } from '../../components/FoodCamera';
-import { formFor, powerStates, speak, stopSpeaking } from '../../lib/kid';
+import { FORMS, formFor, powerStates, speak, stopSpeaking } from '../../lib/kid';
+import { KID_TEXT, KidText, Lang, foodWord, joinWords } from '../../lib/i18n';
 import { HeroAvatar } from '../../components/HeroAvatar';
 import { X } from 'lucide-react';
 
@@ -12,6 +13,7 @@ interface KidAddFoodProps {
   start: KidStart;
   name: string;
   avatar: string;
+  lang: Lang;
   ageMonths: number;
   intake: IntakeResponse;
   // Saves the entries (as logged by the child) and returns the updated day
@@ -34,9 +36,6 @@ type Step =
   | { s: 'saving'; pending: Pending }
   | { s: 'yay'; pending: Pending; before: IntakeResponse; after: IntakeResponse };
 
-const joinNames = (names: string[]) =>
-  names.length <= 1 ? names[0] ?? '' : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-
 const Shell: React.FC<{ onClose: () => void; children: React.ReactNode }> = ({ onClose, children }) => (
   <div className="fixed inset-0 z-50 bg-gradient-to-b from-sky-100 via-amber-50 to-emerald-50 overflow-y-auto select-none">
     <div className="max-w-xl mx-auto px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+2rem)] space-y-5">
@@ -56,7 +55,9 @@ const BigButton: React.FC<{ onClick: () => void; className?: string; children: R
   </button>
 );
 
-export const KidAddFood: React.FC<KidAddFoodProps> = ({ start, name, avatar, ageMonths, intake, onLog, onClose }) => {
+export const KidAddFood: React.FC<KidAddFoodProps> = ({ start, name, avatar, lang, ageMonths, intake, onLog, onClose }) => {
+  const t: KidText = KID_TEXT[lang];
+  const say = (text: string) => speak(text, lang);
   const [step, setStep] = useState<Step>(start.kind === 'photo' ? { s: 'looking', photo: null } : { s: 'pick' });
   const foods = intake.kid_mode.foods;
   const portions = intake.kid_mode.portions;
@@ -84,7 +85,7 @@ export const KidAddFood: React.FC<KidAddFoodProps> = ({ start, name, avatar, age
         const res = await identifyFood(photo.split(',')[1], 'image/jpeg', ageMonths);
         if (cancelled) return;
         if (!res.is_food) {
-          setStep({ s: 'oops', emoji: '🤔', text: "Hmm, I can't see any food in this picture!", photo });
+          setStep({ s: 'oops', emoji: '🤔', text: t.noFood, photo });
           return;
         }
         const entries: MealEntry[] = [];
@@ -97,13 +98,13 @@ export const KidAddFood: React.FC<KidAddFoodProps> = ({ start, name, avatar, age
           );
         });
         if (!entries.length) {
-          setStep({ s: 'oops', emoji: '🙋', text: "I don't know this food yet! Ask a grown-up to add it.", photo });
+          setStep({ s: 'oops', emoji: '🙋', text: t.unknownFood, photo });
           return;
         }
-        setStep({ s: 'amount', pending: { title: joinNames(names), emoji: '😋', photo, entries } });
+        setStep({ s: 'amount', pending: { title: joinWords(t, names), emoji: '😋', photo, entries } });
       } catch {
         if (!cancelled) {
-          setStep({ s: 'oops', emoji: '😴', text: 'The camera helper needs a rest. Try picking your food instead!', photo });
+          setStep({ s: 'oops', emoji: '😴', text: t.cameraRest, photo });
         }
       }
     })();
@@ -116,7 +117,7 @@ export const KidAddFood: React.FC<KidAddFoodProps> = ({ start, name, avatar, age
     setStep({
       s: 'amount',
       pending: {
-        title: food.label,
+        title: foodWord(t, food.key, food.label),
         emoji: food.emoji,
         entries: [{ dish_id: food.dish_id, dish_name: food.label, servings: 1, serving_size_g: food.grams }],
       },
@@ -128,7 +129,7 @@ export const KidAddFood: React.FC<KidAddFoodProps> = ({ start, name, avatar, age
       const after = await onLog(pending.entries.map((e) => ({ ...e, servings: e.servings * factor })));
       setStep({ s: 'yay', pending, before: intake, after });
     } catch {
-      setStep({ s: 'oops', emoji: '😕', text: "Oops, that didn't save. Let's try again!" });
+      setStep({ s: 'oops', emoji: '😕', text: t.saveFailed });
     }
   };
 
@@ -138,7 +139,7 @@ export const KidAddFood: React.FC<KidAddFoodProps> = ({ start, name, avatar, age
         <div className="flex flex-col items-center text-center gap-5 pt-6">
           {step.photo && <img src={step.photo} alt="Your food" className="w-56 h-56 object-cover rounded-[2rem] shadow-lg" />}
           <span className="text-6xl animate-bounce" aria-hidden>🔍</span>
-          <p className="text-2xl font-extrabold text-slate-800">Looking at your food...</p>
+          <p className="text-2xl font-extrabold text-slate-800">{t.looking}</p>
         </div>
       </Shell>
     );
@@ -152,9 +153,9 @@ export const KidAddFood: React.FC<KidAddFoodProps> = ({ start, name, avatar, age
           <span className="text-7xl" aria-hidden>{step.emoji}</span>
           <p className="text-2xl font-extrabold text-slate-800">{step.text}</p>
           <BigButton onClick={() => setStep({ s: 'pick' })} className="bg-gradient-to-br from-orange-300 to-rose-400 text-white">
-            🍽️ Pick my food
+            🍽️ {t.pick}
           </BigButton>
-          <BigButton onClick={onClose} className="bg-white text-slate-700">🏠 Go home</BigButton>
+          <BigButton onClick={onClose} className="bg-white text-slate-700">{t.goHome}</BigButton>
         </div>
       </Shell>
     );
@@ -164,8 +165,8 @@ export const KidAddFood: React.FC<KidAddFoodProps> = ({ start, name, avatar, age
     return (
       <Shell onClose={onClose}>
         <div className="flex items-center justify-between gap-3">
-          <h1 className="text-2xl font-extrabold text-slate-800">What did you eat?</h1>
-          <button onClick={() => speak('What did you eat? Tap the food!')} className="w-12 h-12 rounded-full bg-white shadow-md text-2xl shrink-0" aria-label="Read it to me">
+          <h1 className="text-2xl font-extrabold text-slate-800">{t.whatDidYouEat}</h1>
+          <button onClick={() => say(t.whatDidYouEatSay)} className="w-12 h-12 rounded-full bg-white shadow-md text-2xl shrink-0" aria-label={t.readToMe}>
             🔊
           </button>
         </div>
@@ -177,7 +178,7 @@ export const KidAddFood: React.FC<KidAddFoodProps> = ({ start, name, avatar, age
               className="bg-white rounded-3xl aspect-square shadow-md flex flex-col items-center justify-center gap-1 active:scale-95 transition-transform"
             >
               <span className="text-5xl" aria-hidden>{f.emoji}</span>
-              <span className="text-sm font-bold text-slate-700">{f.label}</span>
+              <span className="text-sm font-bold text-slate-700">{foodWord(t, f.key, f.label)}</span>
             </button>
           ))}
         </div>
@@ -196,11 +197,11 @@ export const KidAddFood: React.FC<KidAddFoodProps> = ({ start, name, avatar, age
             <span className="text-8xl animate-pop" aria-hidden>{pending.emoji}</span>
           )}
           <p className="text-2xl font-extrabold text-slate-800">
-            {pending.photo ? 'I see' : 'Yum,'} {pending.title}!
+            {pending.photo ? t.iSee(pending.title) : t.yum(pending.title)}
           </p>
           <div className="flex items-center gap-2">
-            <p className="text-xl font-bold text-slate-600">How much did you eat?</p>
-            <button onClick={() => speak(`${pending.title}! How much did you eat? All of it, half, or a little?`)} className="w-10 h-10 rounded-full bg-white shadow text-xl" aria-label="Read it to me">
+            <p className="text-xl font-bold text-slate-600">{t.howMuch}</p>
+            <button onClick={() => say(t.howMuchSay(pending.title))} className="w-10 h-10 rounded-full bg-white shadow text-xl" aria-label={t.readToMe}>
               🔊
             </button>
           </div>
@@ -213,11 +214,11 @@ export const KidAddFood: React.FC<KidAddFoodProps> = ({ start, name, avatar, age
                 className="bg-white rounded-3xl py-4 shadow-md flex flex-col items-center gap-1 active:scale-95 transition-transform disabled:opacity-50"
               >
                 <span className="text-5xl" aria-hidden>{p.emoji}</span>
-                <span className="text-sm font-bold text-slate-700">{p.label}</span>
+                <span className="text-sm font-bold text-slate-700">{t.portions[p.key] ?? p.label}</span>
               </button>
             ))}
           </div>
-          {step.s === 'saving' && <p className="text-lg font-bold text-slate-500 animate-pulse">Saving... ⭐</p>}
+          {step.s === 'saving' && <p className="text-lg font-bold text-slate-500 animate-pulse">{t.saving}</p>}
         </div>
       </Shell>
     );
@@ -237,11 +238,13 @@ export const KidAddFood: React.FC<KidAddFoodProps> = ({ start, name, avatar, age
   const formBefore = formFor(step.before).form;
   const formAfter = formFor(step.after).form;
   const poweredUp = formAfter.level > formBefore.level;
+  const powerName = (p: { key: string; name: string }) => t.powers[p.key]?.name ?? p.name;
+  const formName = t.forms[formAfter.level] ?? FORMS[formAfter.level].name;
   const sayYay = [
-    poweredUp ? `${name} ${formAfter.shout}` : '',
-    newStars.length ? `Wow ${name}! New star for ${newStars.map((p) => p.name).join(' and ')}!` : `Yummy, ${name}!`,
-    grown.length ? `${step.pending.title} gave you ${grown.map((p) => p.name).join(', ')}.` : '',
-    nowTooSweet ? "That's enough sweets for today. Try water or fruit next!" : '',
+    poweredUp ? t.shout(name, formAfter.level) : '',
+    newStars.length ? t.newStarSay(name, joinWords(t, newStars.map(powerName))) : t.yummySay(name),
+    grown.length ? t.gaveYouSay(step.pending.title, joinWords(t, grown.map(powerName))) : '',
+    nowTooSweet ? t.sweetsNow.replace(/[🍬💧🍉]/gu, '') : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -253,23 +256,23 @@ export const KidAddFood: React.FC<KidAddFoodProps> = ({ start, name, avatar, age
           <div className="w-full rounded-[2rem] bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 py-8 flex flex-col items-center gap-4 shadow-xl">
             <HeroAvatar avatar={avatar} level={formAfter.level} size="xl" transforming />
             <p className="text-3xl font-extrabold text-white text-center px-4 animate-pop">
-              <span aria-hidden>{formAfter.emoji}</span> {formAfter.name.toUpperCase()}!
+              <span aria-hidden>{formAfter.emoji}</span> {lang === 'en' ? formName.toUpperCase() : formName}!
             </p>
-            <p className="text-indigo-200 font-bold">{name} powered up!</p>
+            <p className="text-indigo-200 font-bold">{t.poweredUp(name)}</p>
           </div>
         ) : (
           <>
             <span className="text-8xl animate-pop" aria-hidden>{newStars.length ? '🌟' : '🎉'}</span>
-            <p className="text-3xl font-extrabold text-slate-800">{newStars.length ? 'New star!' : 'Yummy!'}</p>
+            <p className="text-3xl font-extrabold text-slate-800">{newStars.length ? t.newStar : t.yummy}</p>
           </>
         )}
-        <button onClick={() => speak(sayYay)} className="px-4 py-2 rounded-full bg-white shadow text-base font-bold text-sky-700">
-          🔊 Read it to me
+        <button onClick={() => say(sayYay)} className="px-4 py-2 rounded-full bg-white shadow text-base font-bold text-sky-700">
+          🔊 {t.readToMe}
         </button>
 
         {grown.length > 0 ? (
           <div className="w-full space-y-2">
-            <p className="text-lg font-bold text-slate-600">{step.pending.title} gave you:</p>
+            <p className="text-lg font-bold text-slate-600">{t.gaveYou(step.pending.title)}</p>
             {grown.map((p, i) => (
               <div
                 key={p.key}
@@ -279,7 +282,7 @@ export const KidAddFood: React.FC<KidAddFoodProps> = ({ start, name, avatar, age
                 <span className="text-4xl" aria-hidden>{p.emoji}</span>
                 <div className="flex-1 text-left">
                   <div className="font-bold text-slate-800">
-                    {p.name} {p.isNew && '⭐ NEW!'}
+                    {powerName(p)} {p.isNew && t.isNew}
                   </div>
                   <div className="mt-1 h-2.5 rounded-full bg-slate-100 overflow-hidden">
                     <div className={`h-full rounded-full transition-all duration-1000 ${p.on ? 'bg-amber-400' : 'bg-sky-400'}`} style={{ width: `${Math.max(p.progress * 100, 3)}%` }} />
@@ -290,11 +293,11 @@ export const KidAddFood: React.FC<KidAddFoodProps> = ({ start, name, avatar, age
             ))}
           </div>
         ) : (
-          <p className="text-lg font-bold text-slate-600">Your energy tank went up! ⛽</p>
+          <p className="text-lg font-bold text-slate-600">{t.tankWentUp}</p>
         )}
 
-        <div className="w-full bg-white rounded-3xl p-4 shadow-sm space-y-2" aria-label="Energy tank">
-          <div className="text-sm font-bold text-slate-600 text-left">Energy tank</div>
+        <div className="w-full bg-white rounded-3xl p-4 shadow-sm space-y-2" aria-label={t.energyTank}>
+          <div className="text-sm font-bold text-slate-600 text-left">{t.energyTank}</div>
           <div className="h-5 rounded-full bg-slate-100 overflow-hidden">
             <div className="h-full rounded-full bg-gradient-to-r from-amber-300 via-orange-400 to-rose-400 transition-all duration-1000" style={{ width: `${Math.max(tankUp, 4)}%` }} />
           </div>
@@ -302,15 +305,15 @@ export const KidAddFood: React.FC<KidAddFoodProps> = ({ start, name, avatar, age
 
         {nowTooSweet && (
           <div className="w-full bg-white rounded-3xl p-4 shadow-sm font-semibold text-slate-700">
-            🍬 That's enough sweets for today. Water 💧 and fruit 🍉 give you more powers!
+            {t.sweetsNow}
           </div>
         )}
 
         <div className="w-full grid grid-cols-2 gap-3 pt-2">
           <BigButton onClick={() => setStep({ s: 'pick' })} className="bg-gradient-to-br from-orange-300 to-rose-400 text-white">
-            🍽️ More food
+            {t.moreFood}
           </BigButton>
-          <BigButton onClick={onClose} className="bg-slate-900 text-white">🏠 All done</BigButton>
+          <BigButton onClick={onClose} className="bg-slate-900 text-white">{t.allDone}</BigButton>
         </div>
       </div>
     </Shell>

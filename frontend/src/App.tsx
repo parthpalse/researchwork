@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChildInput, ChildListItem, ChildOverview, IntakeResponse, LogSource, Me, MealEntry, MealSlot } from './lib/types';
-import { assessChild, deleteMealLog, getChildOverview, getIntake, listChildren, logMeals, saveChild } from './lib/api';
+import { assessChild, createDemoChild, deleteChild, deleteMealLog, getChildOverview, getIntake, listChildren, logMeals, saveChild } from './lib/api';
 import { localDateISO, slotForTime } from './lib/intake';
 import { checkPin, clearPin, hasPin, savePin } from './lib/pin';
 import { childAvatar, childName } from './lib/kid';
+import { KID_TEXT, Lang, loadLang, saveLang } from './lib/i18n';
+import { ReminderSettings, dueSlot, loadReminders, saveReminders, scheduleNotifications } from './lib/reminders';
 import { Onboarding } from './pages/Onboarding';
 import { KidHome } from './pages/kid/KidHome';
 import { KidAddFood, KidStart } from './pages/kid/KidAddFood';
@@ -62,6 +64,9 @@ const FamilyApp: React.FC<AppProps> = ({ me, onSignOut }) => {
   const [newPin, setNewPin] = useState('');
   const [error, setError] = useState<string | null>(null);
   const hiddenAt = useRef<number | null>(null);
+  const [lang, setLang] = useState<Lang>(() => loadLang(me.user_id));
+  const [reminders, setReminders] = useState<ReminderSettings>(() => loadReminders(me.user_id));
+  const [clock, setClock] = useState(() => Date.now()); // re-checks meal reminders every minute
 
   const child = overview?.child ?? null;
   const childId = child?.child_id ?? '';
@@ -120,6 +125,51 @@ const FamilyApp: React.FC<AppProps> = ({ me, onSignOut }) => {
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, [childId]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setClock(Date.now()), 60 * 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  // While the app is open: a notification at each remaining meal time today (if allowed)
+  const kidLabel = childName(child, 'your child');
+  useEffect(
+    () => scheduleNotifications(reminders, (slot) => `${kidLabel}: ${KID_TEXT[lang].reminder(slot)}`),
+    [reminders, lang, kidLabel]
+  );
+
+  const changeLang = (l: Lang) => {
+    setLang(l);
+    saveLang(me.user_id, l);
+  };
+
+  const changeReminders = (r: ReminderSettings) => {
+    setReminders(r);
+    saveReminders(me.user_id, r);
+  };
+
+  // A sample child with a week of meals and a first growth check, for demos
+  const addSample = async () => {
+    const today = localDateISO();
+    const sample = await createDemoChild(today);
+    const day = await getIntake(sample.child_id, today);
+    await assessChild(sample, day.today.nutrient_summary).catch(() => {});
+    await refreshChildren();
+    await loadChild(sample.child_id);
+  };
+
+  const removeChild = async () => {
+    await deleteChild(childId);
+    const list = await refreshChildren();
+    if (list.length === 0) {
+      setOverview(null);
+      setIntake(null);
+      setMode('kid');
+      setScreen('onboarding');
+      return;
+    }
+    await loadChild(list[0].child_id);
+  };
 
   const switchChild = async (id: string) => {
     if (id === childId) return;
@@ -187,6 +237,11 @@ const FamilyApp: React.FC<AppProps> = ({ me, onSignOut }) => {
         needsPin={!hasPin(me.user_id)}
         onCancel={screen === 'add-child' ? () => setScreen(null) : undefined}
         onDone={finishSetup}
+        onSample={async () => {
+          await addSample();
+          setMode('kid');
+          setScreen(hasPin(me.user_id) ? null : 'set-pin');
+        }}
       />
     );
   }
@@ -271,6 +326,12 @@ const FamilyApp: React.FC<AppProps> = ({ me, onSignOut }) => {
         onDeleteLog={deleteLog}
         onSaveDetails={saveDetails}
         onRunCheck={runCheck}
+        lang={lang}
+        onLangChange={changeLang}
+        reminders={reminders}
+        onRemindersChange={changeReminders}
+        onAddSample={addSample}
+        onDeleteChild={removeChild}
       />
     );
   }
@@ -282,7 +343,9 @@ const FamilyApp: React.FC<AppProps> = ({ me, onSignOut }) => {
       <KidHome
         name={kidName}
         avatar={childAvatar(child)}
+        lang={lang}
         intake={intake}
+        dueSlot={intake && !kidFlow ? dueSlot(reminders, intake.today, new Date(clock)) : null}
         siblings={children}
         activeChildId={childId}
         onSwitchChild={switchChild}
@@ -298,6 +361,7 @@ const FamilyApp: React.FC<AppProps> = ({ me, onSignOut }) => {
           start={kidFlow}
           name={kidName}
           avatar={childAvatar(child)}
+          lang={lang}
           ageMonths={child.age_months}
           intake={intake}
           onLog={(meals) => saveMeals(meals, slotForTime(), 'child')}

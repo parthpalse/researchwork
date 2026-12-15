@@ -277,3 +277,24 @@ export async function deleteMealLog(logId: number): Promise<void> {
     throw new Error(await errorDetail(response, 'Could not remove this entry.'));
   }
 }
+
+// A sample child with a realistic week of meals, owned by this parent (for demos)
+export async function createDemoChild(today: string): Promise<ChildInput> {
+  const response = await apiFetch(`${BASE_URL}/demo-child`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ today }),
+  });
+  if (!response.ok) {
+    throw new Error(await errorDetail(response, 'Could not create the sample child.'));
+  }
+  return (await response.json()).child;
+}
+
+// Remove a child with all their meals and checks
+export async function deleteChild(childId: string): Promise<void> {
+  const response = await apiFetch(`${BASE_URL}/child/${encodeURIComponent(childId)}`, { method: 'DELETE' });
+  if (!response.ok) {
+    throw new Error(await errorDetail(response, 'Could not remove this child.'));
+  }
+}
