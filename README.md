@@ -1,139 +1,67 @@
-# Trust-First AI Nutrition Risk System
+# NutriScan: An AI-Based Healthy Nutrition Expert System for Children
 
-**TY Mini Project (EXCP, K. J. Somaiya)**  
-*Scope: Ages 4–10, Parent-facing meal guidance with clinical risk flagging and auditable fuzzy logic.*
+**TY Mini Project (EXCP, K. J. Somaiya)**
+*Scope: children aged 4–10. How much is this child eating each day, and is it enough?*
 
----
+**Live:** https://nutriscan-jlp1.onrender.com (Render free plan: the first open after a quiet period takes ~30–60 s).
+On a phone, open it and choose *Install app / Add to Home Screen*.
 
-## 🌟 Core Architecture & Novelty
-
-```
-[Child Intake Form] ────┐
-(Age, Weight, Height,   │
- MUAC, Growth Trend)    ▼
-                   [WHO Z-Score Engine] (LMS Method)
-                        │
-[20,000 Indian Dishes] ─┼───────────────► [Fuzzification Layer]
- (Meal logs, Nutrients, │                  (Triangular & Trapezoidal MFs)
-  GI, NOVA Class)       ▼                           │
-                   [Dietary Engine]                 ▼
-                  (ICMR RDA Comparison)    [Fuzzy Rule Engine]
-                                           (MYCIN Certainty Factors)
-                                                    │
-                                                    ▼
-                                            [Trace Object] ◄── Auditable JSON Artifact
-                                                    │
-                                                    ├──► [Clinician Audit View + Override]
-                                                    │
-                                                    ▼
-                                         [LLM Explanation Layer]
-                                         (Claude API with Fallback)
-                                                    │
-                                                    ▼
-                                           [Warm Parent View]
-```
-
-### Key Engineering Principles
-1. **The LLM Explanation Layer NEVER receives raw scores or raw inputs** — only the structured, validated **Trace Object**.
-2. **Hand-Rolled Explainable Fuzzy Inference**: Transparent triangular and trapezoidal membership functions and MYCIN combination rule instead of black-box ML.
-3. **Dual Risk Evaluation**:
-   - **Anthropometric Risk**: WHO Weight-for-Height Z-score + Mid-Upper Arm Circumference (MUAC) + Growth Trend.
-   - **Dietary Risk**: Actual consumed dishes mapped against a **20,000 Indian Dishes database** and ICMR 2020 Recommended Dietary Allowances (RDA).
-4. **Non-Punitive Communication**: LLM prompt strictly enforces warm, supportive tone without red/green blaming or confidence numbers shown to parents.
-5. **Full Clinical Traceability**: Clinicians can inspect every rule fired, firing strength, antecedent membership, and record overrides with justification logging.
+NutriScan adds up everything a child eats in a day (by photo, by tapping a food, by barcode or by search
+in 20,000 Indian dishes) and compares it with the ICMR 2020 daily needs for the child's age. An explainable
+expert system (WHO growth z-scores + fuzzy rules with certainty factors) flags nutrition risk, and every
+result can be traced back to the rules that produced it. One app has three modes: a playful **kid mode**,
+an informative **parent mode** behind a PIN, and a printable **clinic mode** for the doctor.
 
 ---
 
-## 📁 Repository Structure
+## 🌟 Architecture
 
 ```
-research/
-├── backend/
-│   ├── config/
-│   │   ├── thresholds.yaml        # Fuzzy boundaries & expert Certainty Factors (no magic numbers)
-│   │   └── rda_children.yaml      # ICMR 2020 RDA tables for ages 4-10
-│   ├── data/
-│   │   └── indian_dishes.csv      # Master database of 20,000 Indian dishes
-│   ├── db/
-│   │   └── migrations/            # Raw SQL forward-only migrations
-│   ├── src/
-│   │   ├── api/                   # FastAPI endpoints (assess, history, clinician, meals, trace)
-│   │   ├── db/                    # SQLite (local) or Supabase Postgres connection manager
-│   │   ├── engine/                # Pure logic: fuzzy, rules, WHO z-score, dietary, trace_builder
-│   │   ├── llm/                   # Claude API integration with exponential backoff & template fallback
-│   │   ├── models/                # Pydantic v2 data models
-│   │   └── main.py                # App entrypoint with batch dataset loading
-│   └── tests/                     # Comprehensive pytest test suite (100% passing)
-│
-└── frontend/
-    ├── src/
-    │   ├── components/            # RiskBadge, NutrientChart, DishSearch, TraceViewer
-    │   ├── lib/                   # API client and TypeScript interfaces
-    │   ├── pages/                 # IntakeForm, MealLogger, ParentView, ClinicianView
-    │   ├── App.tsx                # Main view router
-    │   └── main.tsx
-    ├── package.json
-    └── vite.config.ts
+ Child details (age, sex, height, weight, MUAC, growth trend)
+        │
+        ▼
+ [WHO z-score engine] (LMS method) ──────────────┐
+                                                 ▼
+ Meals ─► [20,000 Indian dishes] ─► [Daily intake engine] ─► [Fuzzification] ─► [Fuzzy rule engine]
+ (photo / pick / barcode / search)   totals per day, per meal,   triangular &      MYCIN certainty
+                                     % of ICMR RDA, 7-day avg    trapezoidal MFs   factors
+                                          │                                            │
+                                          ├─► [Food suggestions] (rule-based)          ▼
+                                          │                                     [Trace object] ◄─ auditable JSON
+                                          ▼                                            │
+          🧒 Kid mode  ◄── powers, forms ──┤                     ┌──────────────────────┼─────────────┐
+          👩 Parent mode ◄─ today, week, why, growth ────────────┘                      ▼             ▼
+          🩺 Clinic mode ◄─ summary, intake table, history, full trace + override   [LLM explainer]  (Claude,
+                                                                                   template fallback)
 ```
+
+### Key engineering principles
+1. **The LLM never sees raw scores or raw inputs**, only the validated trace object. It writes the parent's
+   message; it never decides the risk.
+2. **Hand-rolled explainable fuzzy inference**: transparent membership functions and the MYCIN combination
+   rule instead of black-box ML. Every rule fired, its firing strength and certainty are stored.
+3. **Two kinds of risk**: anthropometric (WHO weight-for-height z-score, MUAC, growth trend) and dietary
+   (what was actually eaten vs ICMR 2020 RDA).
+4. **No magic numbers**: thresholds, certainty factors, RDA tables, kid-mode foods, suggestion rules and the
+   sample week all live in `backend/config/*.yaml`.
+5. **Non-punitive communication**: no red/green blaming or confidence numbers for parents or children.
+6. **Full clinical traceability**: clinicians see every step and can override a result with a logged reason.
 
 ---
 
-## 🚀 Quickstart Guide
-
-### 1. Backend Setup & Testing
-
-```bash
-cd backend
-
-# Run all pure-logic & integration tests
-python -m pytest tests/ -v
-
-# Run the backend server
-python -m uvicorn src.main:app --reload --port 8000
-```
-
-API docs will be available at: `http://localhost:8000/docs`
-
-### 2. Frontend Setup
-
-```bash
-cd frontend
-
-# Install dependencies
-npm install
-
-# Start Vite development server
-npm run dev
-```
-
-Dashboard will be live at: `http://localhost:5173`
-
-### 3. Deploy (free, installable on phones)
-
-**Live:** https://nutriscan-jlp1.onrender.com (Render free plan — first open after a quiet
-period takes ~30–60 s). On a phone, open it and choose *Install app / Add to Home Screen*.
-
-One Docker service on Render serves both the API and the app, and phones can install
-it from the browser (PWA). Every push to `main` redeploys. Step-by-step: [DEPLOY.md](DEPLOY.md).
-
----
-
-## 👪 One App, Three Modes: Child, Parent, Clinic
-
-The app answers one question: **how much is this child eating, and is it enough?** Every meal logged
-on a day is added up and compared with the ICMR 2020 daily needs for the child's age
-(`backend/config/rda_children.yaml`).
+## 👪 One app, three modes
 
 ```
 Sign up ─► Setup (child's name + animal → age, height, weight, MUAC → parent PIN)
+        │   or "First, try it with a sample child" (a week of meals, ready to explore)
         │
-        ├─► 🧒 KID MODE (opens by default)
+        ├─► 🧒 KID MODE (opens by default) · English / हिन्दी / मराठी
         │     📸 Snap my food  /  🍽️ Pick my food  →  "How much did you eat?"  →  powers grow, stars unlock
-        │     power forms ⚡→🔥→🌩️→🌪️→🌌→🧘 Zen Master (balanced day) · my week
+        │     power forms ⚡→🔥→🌩️→🌪️→🌌→🧘 Zen Master (balanced day) · my week · meal reminders
         │     tap a superpower to learn which foods give it · 🔊 reads aloud · 🔒 grown-ups
         │                       │ parent PIN
         │                       ▼
-        ├─► 👩 PARENT MODE    Today · Add food · Growth      (switch child, add child, back to Kid mode)
+        ├─► 👩 PARENT MODE    Today · Add food · Week · Growth   (children, language, reminders, PIN)
         │                       │ "Clinic" button
         │                       ▼
         └─► 🩺 CLINIC MODE    one-page summary for the doctor, printable
@@ -142,62 +70,172 @@ Doctor accounts (invite code) open straight into Clinic with a patient list.
 
 | Mode | Who | What it does |
 |---|---|---|
-| **Kid** (default) | The child, 4–10 y | No numbers, no scolding. An energy tank, four meal pictures, five **superpowers** (protein = strong muscles, calcium = strong bones, iron = super energy, vitamin C = germ shield, fibre = happy tummy). The child logs food by **photo** or by tapping one of 12 everyday foods, then says how much they ate (all / half / a little). The app shows which powers that food grew, and any new star. Tapping a power explains it and shows the foods that give it. 🔊 reads every screen aloud. Entries are saved as "added by child". If the photo scanner is unavailable, the child is sent to *Pick my food*. **Power forms:** the child's animal powers up one form per superpower unlocked (Spark ⚡ → Blaze 🔥 → Thunder 🌩️ → Storm 🌪️ → Cosmic 🌌), with an original glow, ring and sparks, and a transform screen read aloud. The top form, **Zen Master 🧘**, is earned by a *balanced* day, not by eating the most: all five powers, energy within 90–130 % of the day's need and added sugar within the limit (`kid_mode.zen` in `intake.yaml`). A hint names the next form, and *My week* shows the form reached each day. **Languages:** kid mode (screens, foods and read-aloud) in English, हिन्दी or मराठी, chosen in parent mode. **Meal reminders:** when a meal's time has passed with nothing logged, kid mode shows a friendly nudge. |
-| **Parent** (behind a 4-digit PIN) | Mother / caregiver | **Today:** what was eaten at each meal vs the day's need, nutrient status in words (tap a nutrient for *why*: the ICMR target, the band rules and how much each meal gave), **What to add next** (everyday foods that fill today's lowest nutrients without going over energy or added sugar, one tap to log), every entry (with who added it) and delete. **Week:** 7-day chart and a printable **weekly report** (days each need was met, what to work on, what is going well). **Add food:** photo scan with calories, macros and alerts; barcode; search of 20,000 dishes. **Growth:** the latest check in warm words, **Why this result?** (the full expert-system trace), and "Check now" (measurements + today's food) or "Update measurements". **Menu:** switch, add or remove a child, add a **sample child** with a week of meals, change name or animal, kid-mode language, **meal reminders** (times, a calendar file with daily alarms, notifications while the app is open), change PIN. |
-| **Clinic** (from parent mode) | Doctor, via the parent's phone or a doctor account | Patient details, WHO weight-for-height z-score and MUAC band, latest assessment and rule-derived note, dietary risk, 7-day intake vs RDA, weekly report, assessment history, meal log, full fuzzy-rule trace. Print / save as PDF. Only doctor accounts can override (enforced by the server). |
+| **Kid** (default) | The child, 4–10 y | No numbers, no scolding. An energy tank, four meal pictures and five **superpowers** (protein = strong muscles, calcium = strong bones, iron = super energy, vitamin C = germ shield, fibre = happy tummy). The child logs food by **photo** or by tapping one of 12 everyday foods, then says how much they ate (all / half / a little), and sees which powers grew. **Power forms:** the child's animal powers up one form per superpower (Spark ⚡ → Blaze 🔥 → Thunder 🌩️ → Storm 🌪️ → Cosmic 🌌), with an original glow and a transform screen. The top form, **Zen Master 🧘**, needs a *balanced* day, not the most food: all five powers, energy within 90–130 % of the need and added sugar within the limit. *My week* shows the form reached each day. Screens, food names and read-aloud in **English, Hindi or Marathi**. A friendly **meal reminder** appears when a meal's time has passed with nothing logged. |
+| **Parent** (4-digit PIN) | Mother / caregiver | **Today:** each meal vs the day's need, nutrient status in words, and **why** for each nutrient (the ICMR target, the band rules and how much each meal gave). **What to add next:** everyday foods that fill today's lowest nutrients without going over energy or added sugar, logged in one tap. Every entry with who added it, and delete. **Add food:** photo scan, barcode, search of 20,000 dishes. **Week:** 7-day chart and a printable **weekly report** (days each need was met, what to work on, what is going well). **Growth:** the latest check in warm words, **Why this result?** (the expert-system trace), *Check now* and *Update measurements*. **Menu:** switch, add or remove a child, add a sample child, change name or animal, kid-mode language, meal reminders (times, calendar file with daily alarms, notifications while open), change PIN. |
+| **Clinic** (from parent mode, or a doctor account) | Doctor | Patient details, WHO weight-for-height z-score and MUAC band, latest assessment and rule-derived note, dietary risk, weekly report, 7-day intake vs RDA, assessment history, meal log, full fuzzy-rule trace. Print / save as PDF. Only doctor accounts can override (enforced by the server). |
 
-- The PIN is a child lock stored (hashed) on the device; the account itself is protected by the
-  Supabase password. Parent or clinic mode left in the background for 3 minutes locks back to kid
-  mode. "Forgot PIN?" signs out; signing in again sets a new PIN.
-- Endpoints: `GET /api/child/{id}/intake?today=YYYY-MM-DD&days=7`, `DELETE /api/meal-log/{id}`;
-  `POST /api/meal-log` takes `meal_slot` and `source` (`child` / `parent`); children have an optional
-  `nickname` and `avatar`. Kid foods, portions, tracked nutrients and status bands live in
-  `backend/config/intake.yaml`.
-- Days with nothing logged are shown as "no log" and left out of averages.
-- `GET /intake` also returns `suggestions` (rules and candidate foods in `backend/config/suggestions.yaml`) and,
-  per day, `slot_amounts` (each meal's share of every nutrient). `POST /api/demo-child` creates the sample
-  child from `backend/config/demo.yaml`; `DELETE /api/child/{id}` removes a child with their meals and checks.
-- Age groups follow ICMR completed years (4–6 y = 48–83 months, 7–9 y = 84–119 months).
-- Without a Claude key, the explanation falls back to a template that follows the risk level and the
-  meals (it no longer tells every child they need attention).
+- The PIN is a child lock stored (hashed) on the device; the account is protected by the Supabase password.
+  Parent or clinic mode left in the background for 3 minutes locks back to kid mode. *Forgot PIN?* signs out.
+- Families see only their own children (other families' children return 404, so IDs cannot be probed).
+- Days with nothing logged show as "no log" and are left out of averages.
+- Age groups follow ICMR completed years: 4–6 y = 48–83 months, 7–9 y = 84–119 months.
+- The daily sugar limit (WHO free sugars, 25–30 g) counts sugar from cooked and packaged dishes (outside
+  NOVA group 1), so the natural sugar in whole fruit, plain milk and curd does not count against it.
 
 ---
 
-## 📷 Food Scanner (photo → dishes → nutrients)
+## 🍽️ What to add next (food suggestions)
 
-In the **Meal Logger** tab, *Scan a Meal Photo* lets a parent take or upload a photo.
-Gemini (free tier) describes each food as a base ingredient + cooking method + fat +
-grams, chosen from the dataset's own lists; the backend matches each part to one of the
-20,000 dishes (blocked by ingredient, `rapidfuzz`), then returns calories, macros and
-child-specific alerts (added sugar, sodium, low protein, allergens). The parent checks
-and edits the portions before adding them to the meal log. Photos are never stored.
+A small rule-based recommender in `backend/src/engine/suggest.py`, configured in
+`backend/config/suggestions.yaml`:
 
-- Setup: put a free key from https://aistudio.google.com/ in `backend/.env` as `GEMINI_API_KEY=`.
-- Endpoints: `POST /api/identify-food`, `POST /api/scan-summary`.
-- Settings, limits and allergen map: `backend/config/food_scanner.yaml`.
-- Free tier quota is small (`gemini-2.5-flash`: 20 requests/day); the scanner falls back
-  to `gemini-2.5-flash-lite` automatically when rate-limited.
-- Packaged food: the *Packaged Food (Barcode)* card looks up a barcode in Open Food Facts
-  (free, no key) via `GET /api/packaged/{barcode}`, caches it in `packaged_products`, and
-  logs it like any dish. Settings and allergen-tag map: `backend/config/packaged_food.yaml`.
-- Measured on 15 real photos: main dish named correctly 15/15, median latency ~5 s.
-  Details, limitations and roadmap: [FOOD_SCANNER_PROGRESS.md](FOOD_SCANNER_PROGRESS.md).
+1. A **gap** is a need nutrient (not energy) still below its daily target; gaps are handled lowest first.
+2. Candidate foods are 21 everyday Indian foods (the kid-mode foods plus sprouts, kala chana, paneer, ragi,
+   poha, guava, papaya, peanuts, moong dal and chaas), each with a usual child portion.
+3. A food is skipped if one portion would go over the remaining **energy** (only light foods once energy is
+   met) or the remaining **added-sugar** allowance.
+4. For each gap, the food must itself fill at least 10 % of that gap's target. It is scored by how much of the
+   gap it fills, plus a smaller credit (0.3×) for the other gaps it also fills. After each pick the gaps
+   shrink, so two foods are not both credited with filling the same gap.
+5. Up to 3 suggestions, each shown with the share of today's need it gives (e.g. *Guava: 347 % of today's
+   vitamin C, also fibre*).
 
 ---
 
-## 🔬 Evaluation & Testing Summary
+## 📷 Food scanner (photo → dishes → nutrients)
 
-Run `pytest` in `backend/` to verify:
-- `test_fuzzy.py`: Triangular, trapezoidal, left-shoulder, right-shoulder, and categorical fuzzification.
-- `test_rules.py`: Firing strengths, antecedent evaluation, MYCIN CF combination.
-- `test_zscore.py`: WHO LMS weight-for-height z-score calculation and MUAC classification.
-- `test_dietary.py`: Multi-dish nutrient aggregation, ICMR RDA percentages, weighted GI, and NOVA classification.
-- `test_trace.py`: End-to-end trace assembly for healthy vs. severe risk children.
-- `test_api.py`: FastAPI endpoints for health check, assessment, trace history, and clinician override.
-- `test_food_match.py`: Ingredient blocking, fuzzy ingredient match, cooking-method fallback, real-dataset roti match.
-- `test_food_alerts.py`: Meal totals, added-sugar vs natural sugar, age-specific sodium/sugar/protein alerts, allergens.
-- `test_food_vision.py`: Gemini client with mocked HTTP — retries, backoff, model fallback on 429, key handling.
-- `test_identify.py`: Food scanner endpoints with mocked Gemini and dish DB — validation, matching, alerts.
-- `test_intake.py`: Daily totals across meals, meal slots, % of RDA and status bands, averages over logged days, family privacy.
-- `test_profiles.py`: Child nickname/avatar, who logged a meal, deleting a log (own family only), kid food list exists in the dataset.
-- `test_auth.py`, `test_child_api.py`, `test_packaged_*.py`, `test_explainer.py`: login roles and access, child records, barcode lookup, Claude explainer fallback.
+Used by *Snap my food* in kid mode and *Add food* in parent mode. Gemini (free tier) describes each food as a
+base ingredient + cooking method + fat + grams, chosen from the dataset's own lists; the backend matches each
+part to one of the 20,000 dishes (blocked by ingredient, `rapidfuzz`) and returns calories, macros and
+child-specific alerts (added sugar, sodium, low protein, allergens). Parents check and edit portions before
+saving. Photos are never stored. If the scanner is unavailable, kid mode sends the child to *Pick my food*.
+
+- Endpoints: `POST /api/identify-food`, `POST /api/scan-summary`. Settings and allergen map:
+  `backend/config/food_scanner.yaml`.
+- The free quota is small (`gemini-2.5-flash`: 20 requests/day); it falls back to `gemini-2.5-flash-lite`
+  automatically when rate-limited.
+- Packaged food: barcode lookup in Open Food Facts (free, no key), `GET /api/packaged/{barcode}`, cached in
+  `packaged_products`. Settings: `backend/config/packaged_food.yaml`.
+- Measured on 15 real photos: main dish named correctly 15/15, median latency ~5 s
+  ([FOOD_SCANNER_PROGRESS.md](FOOD_SCANNER_PROGRESS.md); re-run with `backend/eval/run_eval.py`).
+
+---
+
+## 🚀 Run it locally
+
+### Backend
+```bash
+cd backend
+python -m venv .venv && .venv/Scripts/activate      # macOS/Linux: source .venv/bin/activate
+pip install uv && uv pip install -r pyproject.toml --extra dev   # same installer as the Dockerfile
+cp .env.example .env                                # then fill in the keys below
+python -m pytest -q                                 # 112 tests
+python -m uvicorn src.main:app --reload --port 8000  # API docs: http://localhost:8000/docs
+```
+
+`backend/.env`:
+
+| Variable | What it is |
+|---|---|
+| `DATABASE_URL` | Empty = local SQLite file (`backend/data/app.db`). For Supabase use the *pooler* connection string. |
+| `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | Supabase project for sign-in (the app gets them from `GET /api/config`). |
+| `CLINICIAN_INVITE_CODE` | Secret a doctor types when creating an account; everyone else is a parent. |
+| `GEMINI_API_KEY` | Free key from https://aistudio.google.com/, for the food scanner. |
+| `CLAUDE_API_KEY` | Optional: warm explanations. Without it a template explanation is used. |
+
+### Frontend
+```bash
+cd frontend
+npm install
+npm run dev     # http://localhost:5173 (proxies /api to port 8000)
+```
+
+### Deploy
+One Docker service on Render serves the API and the app; every push to `main` redeploys. The free Supabase
+project pauses when unused: open it in the Supabase dashboard before a demo. Step by step: [DEPLOY.md](DEPLOY.md).
+
+### Demo in two minutes
+1. Sign up as a parent and choose **First, try it with a sample child**. Riya gets a week of meals and a growth check.
+2. **Kid mode:** tap *Pick my food* → a food → *All of it* to see powers grow and a form change. 🔊 reads aloud.
+3. **🔒 → PIN → parent mode:** *Today* (tap a nutrient for *why*, *What to add next*), *Week* (weekly report),
+   *Growth* (*Why this result?*). Menu → language → हिन्दी or मराठी, then back to kid mode.
+4. **Clinic:** the printable one-page summary for the doctor.
+
+---
+
+## 📡 Main API endpoints
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /api/child`, `GET /api/children`, `GET /api/child/{id}`, `DELETE /api/child/{id}` | Child details (nickname, avatar), list, overview, remove |
+| `POST /api/meal-log`, `DELETE /api/meal-log/{id}` | Log meals (`meal_slot`, `source` = child / parent), remove an entry |
+| `GET /api/child/{id}/intake?today=YYYY-MM-DD&days=7` | Daily totals vs ICMR, per-meal shares, 7-day average, kid-mode config, food suggestions |
+| `POST /api/assess` | Growth + diet check: z-score, fuzzy rules, trace, explanation |
+| `GET /api/child/{id}/history`, `GET /api/child/{id}/trace/{trace_id}`, `POST /api/override` | Assessment history, full trace, doctor override |
+| `POST /api/demo-child` | Sample child with a week of meals (`backend/config/demo.yaml`) |
+| `POST /api/identify-food`, `POST /api/scan-summary`, `GET /api/packaged/{barcode}`, `GET /api/dishes/search` | Food scanner, barcode, dish search |
+
+---
+
+## 📁 Repository structure
+
+```
+researchwork/
+├── backend/
+│   ├── config/            # thresholds, rda_children, intake (+ kid mode), suggestions, demo,
+│   │                      # food_scanner, packaged_food (all .yaml; no magic numbers in code)
+│   ├── data/              # indian_dishes.csv (20,000 dishes)
+│   ├── db/                # forward-only SQL migrations (SQLite and Postgres)
+│   ├── eval/              # food-photo benchmark (photos.csv, run_eval.py)
+│   ├── src/
+│   │   ├── api/           # FastAPI routes: assess, child, meals, intake, demo, identify, packaged, clinician, ...
+│   │   ├── auth/          # Supabase JWT, roles, family privacy checks
+│   │   ├── db/            # SQLite or Supabase Postgres connection
+│   │   ├── engine/        # pure logic: fuzzy, rules, zscore, dietary, intake, suggest, food_match, trace_builder
+│   │   ├── llm/           # Claude explainer (template fallback), Gemini food vision
+│   │   ├── models/        # Pydantic v2 models
+│   │   └── main.py
+│   └── tests/             # pytest suite (112 tests)
+├── frontend/
+│   └── src/
+│       ├── pages/         # Onboarding, AuthScreen, kid/ (KidHome, KidAddFood), parent/ (ParentMode),
+│       │                  # clinic/ (ClinicSummary, ClinicianApp), MealLogger
+│       ├── components/    # TodayIntake, NextFoods, WeekChart, WeeklyReport, HeroAvatar, TraceViewer, ...
+│       └── lib/           # api, types, intake, kid (powers, forms), i18n (en/hi/mr), reminders, report, pin
+├── Dockerfile, render.yaml, DEPLOY.md
+└── task.md                # build checklist
+```
+
+---
+
+## 🔬 Tests
+
+`cd backend && python -m pytest -q` (112 tests, all passing):
+- `test_fuzzy.py`, `test_rules.py`: fuzzification, firing strengths, MYCIN CF combination.
+- `test_zscore.py`: WHO LMS weight-for-height z-score and MUAC classification.
+- `test_dietary.py`: nutrient aggregation, ICMR RDA percentages, weighted GI, NOVA classification.
+- `test_trace.py`, `test_api.py`: end-to-end trace, assessment, history and clinician override endpoints.
+- `test_intake.py`: daily totals across meals, meal slots, per-meal shares, status bands, averages over logged
+  days, added-sugar limit, ICMR age groups, family privacy.
+- `test_suggest_demo.py`: food suggestions (lowest gap first, sugar and energy limits, each food fills its own
+  gap), suggestion foods exist in the dataset, the sample week, sample child creation and removal.
+- `test_profiles.py`: nickname/avatar, who logged a meal, deleting a log, kid foods exist in the dataset, Zen range.
+- `test_food_match.py`, `test_food_alerts.py`, `test_food_vision.py`, `test_identify.py`: food scanner matching,
+  alerts and the Gemini client (mocked).
+- `test_auth.py`, `test_child_api.py`, `test_packaged_*.py`, `test_explainer.py`: roles and access, child
+  records, barcode lookup, explainer fallback.
+
+---
+
+## ⚠️ Limitations
+
+- **Not a medical diagnosis.** It flags risk and explains why; a doctor decides.
+- **Portions are estimates**: typical child portions, or grams estimated from a photo; parents can correct them.
+- **Added sugar is estimated** from the dish's NOVA group; the dataset has no free-sugar column.
+- **Photo recognition** depends on a free Gemini quota (20 requests/day) and on the dish being in the dataset.
+- **Reminders when the app is closed** come from a calendar file; there is no push server.
+- **Hindi and Marathi** read-aloud uses the phone's voices; phones without a Marathi voice use a Hindi one.
+
+## 🔭 Future work
+- Portion size from the photo with object detection / segmentation (YOLO, SAM).
+- Push notifications, more Indian languages, and weight/height history charts.
