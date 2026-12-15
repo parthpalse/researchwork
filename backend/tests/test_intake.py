@@ -192,3 +192,21 @@ async def test_intake_is_private_to_the_family():
         theirs = await ac.get(f"/api/child/{child_id}/intake")
     assert mine.status_code == 200
     assert theirs.status_code == 404
+
+
+def test_each_meal_s_share_of_the_day_is_given():
+    targets = daily_targets(60, RDA_CFG, INTAKE_CFG)
+    logs = [
+        {"log_date": "2026-12-04", "meal_slot": "breakfast", "meals": [_meal(100)]},
+        {"log_date": "2026-12-04", "meal_slot": "dinner", "meals": [_meal(300)]},
+    ]
+    today = build_intake(logs, LOOKUP, date(2026, 12, 4), 1, targets, INTAKE_CFG)["today"]
+    assert today["slot_amounts"]["breakfast"]["protein"] == 5.0
+    assert today["slot_amounts"]["dinner"]["protein"] == 15.0
+    assert "lunch" not in today["slot_amounts"]
+
+
+def test_age_groups_follow_completed_years():
+    assert age_group_for(83, RDA_CFG) == "age_4_6"  # 6 years 11 months
+    assert age_group_for(84, RDA_CFG) == "age_7_9"  # 7th birthday
+    assert age_group_for(120, RDA_CFG) == "age_10_12"

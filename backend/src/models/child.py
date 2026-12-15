@@ -47,7 +47,7 @@ class ChildInput(BaseModel):
 
 class ChildRecord(ChildInput):
     """A persistent child record including calculated fields."""
-    weight_for_height_z: float = Field(..., description="Calculated weight-for-height Z-score")
+    weight_for_height_z: Optional[float] = Field(None, description="Age-appropriate WHO growth z-score (weight-for-height up to 5 y, BMI-for-age after)")
     muac_risk_band: str = Field(..., description="Categorized MUAC risk band")
     created_at: datetime.datetime = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc), description="Record creation timestamp")
     

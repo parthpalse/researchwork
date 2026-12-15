@@ -119,3 +119,14 @@ async def get_child_overview(child_id: str, user: CurrentUser = Depends(get_curr
             for r in log_rows
         ],
     }
+
+
+@router.delete("/child/{child_id}")
+async def delete_child(child_id: str, user: CurrentUser = Depends(get_current_user)):
+    """Remove a child with its meals and checks (e.g. the sample child). Parents: own children only."""
+    async with get_db() as db:
+        await check_child_access(db, child_id, user)  # 404 for other families' children
+        for table in ("meal_logs", "traces", "children"):
+            await db.execute(f"DELETE FROM {table} WHERE child_id = ?", (child_id,))
+        await db.commit()
+    return {"deleted": child_id}

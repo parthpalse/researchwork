@@ -2,13 +2,16 @@
 Trace Builder — Orchestrates the full risk assessment pipeline.
 
 Pipeline steps:
-  1. Compute WHO z-score from weight/height/sex
-  2. Fuzzify anthropometric inputs (z-score, MUAC, growth trend)
+  1. Compute the age-appropriate WHO growth z-score (weight-for-height up to
+     5 years, BMI-for-age after) from weight/height/age/sex
+  2. Fuzzify anthropometric inputs (z-score, MUAC, growth trend); a missing
+     z-score is left out so no rule fires on it
   3. Fuzzify dietary inputs if nutrient summary provided
   4. Merge all fuzzified values
   5. Fire rules against merged fuzzification
   6. Combine conclusions using MYCIN CF combination
-  7. Determine final risk level
+  7. Check danger signs (single WHO cut-offs) and determine the final risk
+     level with the configured decision policy (severity priority)
   8. Assemble spec-compliant TraceObject
 """
 from datetime import datetime, timezone
@@ -17,12 +20,14 @@ from typing import Any, Dict, List, Optional
 from .fuzzy import fuzzify_child_inputs, fuzzify_dietary_inputs
 from .rules import (
     Rule,
+    check_danger_signs,
     combine_conclusions,
     determine_final_risk,
     fire_rules,
+    flatten_combined,
     load_rules,
 )
-from .zscore import classify_muac, compute_weight_for_height_z
+from .zscore import classify_muac, compute_growth_z
 
 
 def build_trace(
@@ -58,16 +63,19 @@ def build_trace(
     child_id = child_input.get("child_id", "unknown")
     timestamp = datetime.now(timezone.utc).isoformat()
 
-    # --- Step 1: Compute WHO z-score ---
+    # --- Step 1: Compute the age-appropriate WHO growth z-score ---
     zscore_error = None
+    growth_z: Optional[float] = None
+    growth_indicator: Optional[str] = None
+    bmi: Optional[float] = None
     try:
-        wfh_z = compute_weight_for_height_z(
+        growth_z, growth_indicator, bmi = compute_growth_z(
             weight_kg=child_input["weight_kg"],
             height_cm=child_input["height_cm"],
+            age_months=int(child_input.get("age_months", 60)),
             sex=child_input["sex"],
         )
-    except (ValueError, KeyError) as e:
-        wfh_z = 0.0
+    except (ValueError, KeyError, ZeroDivisionError) as e:
         zscore_error = str(e)
 
     muac_cm = child_input.get("muac_cm", 13.0)
@@ -76,7 +84,7 @@ def build_trace(
 
     # --- Step 2: Fuzzify anthropometric inputs ---
     fuzzified_anthro = fuzzify_child_inputs(
-        weight_for_height_z=wfh_z,
+        growth_z=growth_z,
         muac_cm=muac_cm,
         growth_trend=growth_trend,
         config=config,
@@ -123,23 +131,23 @@ def build_trace(
     # --- Step 6: Combine conclusions ---
     combined = combine_conclusions(fired_rules)
 
-    # --- Step 7: Determine final risk ---
-    if combined:
-        final_level, final_confidence = determine_final_risk(combined)
-    else:
-        # No rules fired — default to low risk
-        final_level = "low"
-        final_confidence = 0.0
+    # --- Step 7: Danger signs + final risk ---
+    policy = config.get("final_decision")
+    # No rules fired -> "low" with CF 0 (chosen_by "none")
+    final_level, final_confidence, chosen_by = determine_final_risk(combined, policy)
+    combined_flat = flatten_combined(combined)
 
-    # Flatten combined into simple {level: cf} across all categories
-    combined_flat: Dict[str, float] = {}
-    for _category, levels in combined.items():
-        for level, cf in levels.items():
-            if level in combined_flat:
-                # MYCIN combine across categories
-                combined_flat[level] = combined_flat[level] + cf * (1 - combined_flat[level])
-            else:
-                combined_flat[level] = cf
+    danger_signs = check_danger_signs({"muac_cm": muac_cm, "growth_z": growth_z}, config)
+    if danger_signs:
+        # A danger sign sets a floor: the result is never milder than the worst sign
+        order = (policy or {}).get("severity_order", ["high", "moderate", "low"])
+        rank = lambda lvl: order.index(lvl) if lvl in order else len(order)
+        worst = min((d["level"] for d in danger_signs), key=rank)
+        if rank(worst) <= rank(final_level):
+            danger_cf = max(d["cf"] for d in danger_signs if d["level"] == worst)
+            final_level = worst
+            final_confidence = max(combined_flat.get(worst, 0.0), danger_cf)
+            chosen_by = "danger_sign"
 
     # --- Step 8: Assemble TraceObject ---
     trace: Dict[str, Any] = {
@@ -165,11 +173,19 @@ def build_trace(
             "low": round(combined_flat.get("low", 0.0), 4),
         },
         "dietary_risk": dietary_risk_info,
+        "danger_signs": danger_signs,
+        "decision": {
+            "method": (policy or {}).get("method", "severity_priority"),
+            "min_cf": (policy or {}).get("min_cf", 0.5),
+            "chosen_by": chosen_by,
+        },
         "final_risk_level": final_level,
         "final_confidence": round(final_confidence, 4),
         # Internal metadata (not in spec, but useful for debugging)
         "_metadata": {
-            "weight_for_height_z": wfh_z,
+            "growth_z": growth_z,
+            "growth_indicator": growth_indicator,
+            "bmi": bmi,
             "muac_risk_band": muac_band,
             "zscore_error": zscore_error,
         },

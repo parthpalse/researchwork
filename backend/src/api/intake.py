@@ -16,6 +16,7 @@ from src.api.meals import load_dish_lookup
 from src.auth.users import CurrentUser, check_child_access, get_current_user
 from src.db.connection import get_db
 from src.engine.intake import build_intake, daily_targets, date_range, age_group_for
+from src.engine.suggest import candidate_foods, suggest_foods
 
 router = APIRouter(prefix="/api", tags=["intake"])
 
@@ -36,6 +37,8 @@ async def get_intake(
 ):
     intake_cfg = _load_yaml("intake.yaml")
     rda_cfg = _load_yaml("rda_children.yaml")
+    suggest_cfg = _load_yaml("suggestions.yaml")
+    foods = candidate_foods(suggest_cfg, intake_cfg)
 
     try:
         end = date.fromisoformat(today) if today else datetime.now(timezone.utc).date()
@@ -59,10 +62,14 @@ async def get_intake(
             {"log_date": r["log_date"], "meal_slot": r["meal_slot"], "meals": json.loads(r["meals_json"])}
             for r in rows
         ]
-        dish_lookup = await load_dish_lookup(db, [m.get("dish_id") for log in logs for m in log["meals"]])
+        dish_lookup = await load_dish_lookup(
+            db, [m.get("dish_id") for log in logs for m in log["meals"]] + [f["dish_id"] for f in foods]
+        )
 
     targets = daily_targets(age_months, rda_cfg, intake_cfg)
     intake = build_intake(logs, dish_lookup, end, days, targets, intake_cfg)
+    # What to add next today, from everyday foods (see config/suggestions.yaml)
+    suggestions = suggest_foods(intake["today"]["nutrients"], targets, foods, dish_lookup, intake_cfg, suggest_cfg)
     return {
         "child_id": child_id,
         "age_months": age_months,
@@ -72,4 +79,5 @@ async def get_intake(
         "status_bands": intake_cfg["status_bands"],
         "kid_mode": intake_cfg["kid_mode"],
         **intake,
+        "suggestions": suggestions,
     }

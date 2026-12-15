@@ -66,6 +66,11 @@ export interface DietaryRisk {
 }
 
 export interface TraceMetadata {
+  /** Age-appropriate WHO z-score: weight-for-height up to 5 y, BMI-for-age after */
+  growth_z?: number | null;
+  growth_indicator?: 'weight_for_height' | 'bmi_for_age' | null;
+  bmi?: number | null;
+  /** Older traces only (before growth_z) */
   weight_for_height_z?: number;
   muac_risk_band?: string;
   [key: string]: any;
@@ -78,9 +83,22 @@ export interface TraceObject {
   rules_fired: RuleFired[];
   combined_confidence: CombinedConfidence;
   dietary_risk?: DietaryRisk | null;
+  danger_signs?: DangerSign[];
+  decision?: { method: string; min_cf: number; chosen_by: 'severity' | 'max_cf' | 'danger_sign' | 'none' };
   final_risk_level: string;
   final_confidence: number;
   _metadata?: TraceMetadata;
+}
+
+/** A single WHO cut-off that sets the risk level on its own (e.g. MUAC < 11.5 cm). */
+export interface DangerSign {
+  id: string;
+  field: string;
+  value: number;
+  below: number;
+  level: string;
+  cf: number;
+  reason: string;
 }
 
 export interface LLMExplanation {
@@ -284,6 +302,8 @@ export interface IntakeDay {
   logged: boolean;
   // Dish names per slot; 'other' holds logs saved without a slot
   slots: Record<string, string[]>;
+  // How much of each nutrient each meal gave: slot -> nutrient -> amount
+  slot_amounts: Record<string, Record<string, number>>;
   nutrients: Record<string, IntakeAmount>;
   nutrient_summary: NutrientSummary | null;
 }
@@ -308,6 +328,20 @@ export interface IntakeResponse {
     days_logged: number;
     average: Record<string, IntakeAmount> | null;
   };
+  // What to add next today, aimed at the lowest nutrients (backend/config/suggestions.yaml)
+  suggestions: FoodSuggestion[];
+}
+
+export interface FoodSuggestion {
+  nutrient: string;
+  food_key: string;
+  label: string;
+  emoji: string;
+  dish_id: string;
+  grams: number;
+  kcal: number;
+  gives_pct: number; // % of today's target for `nutrient` in one portion
+  also_helps: string[];
 }
 
 export type LogSource = 'child' | 'parent';

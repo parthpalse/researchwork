@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { TraceObject } from '../lib/types';
+import { growthZ } from '../lib/growth';
 import { overrideRisk } from '../lib/api';
 import { ShieldCheck, Activity, AlertCircle, CheckCircle2 } from 'lucide-react';
 
@@ -38,8 +39,25 @@ export const TraceViewer: React.FC<TraceViewerProps> = ({
     }
   };
 
+  const growth = growthZ(trace._metadata);
+
   return (
     <div className="space-y-6 text-slate-800">
+      {trace.danger_signs && trace.danger_signs.length > 0 && (
+        <div className="bg-red-50 border border-red-200 rounded-2xl p-4">
+          <div className="flex items-center gap-2 text-red-800 font-semibold text-sm">
+            <AlertCircle className="w-4 h-4" /> Danger sign{trace.danger_signs.length > 1 ? 's' : ''}: result set to {trace.final_risk_level}
+          </div>
+          <ul className="mt-2 space-y-1 text-xs text-red-900">
+            {trace.danger_signs.map((d) => (
+              <li key={d.id}>
+                <span className="font-mono font-semibold">{d.id}</span> · {d.reason} (value {d.value}, cut-off {d.below})
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {/* 1. Inference Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200">
@@ -50,15 +68,21 @@ export const TraceViewer: React.FC<TraceViewerProps> = ({
           <div className="text-xs text-slate-500 mt-0.5">
             Confidence: {(trace.final_confidence * 100).toFixed(1)}%
           </div>
+          {trace.decision && (
+            <div className="text-[11px] text-slate-400 mt-0.5">
+              Chosen by {{ severity: 'severity priority (most severe level with CF ≥ ' + trace.decision.min_cf + ')', max_cf: 'highest CF (no level reached ' + trace.decision.min_cf + ')', danger_sign: 'danger sign', none: 'no rule fired' }[trace.decision.chosen_by]}
+            </div>
+          )}
         </div>
 
         <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200">
-          <div className="text-xs uppercase font-semibold text-slate-400">WHO Weight-for-Height Z</div>
+          <div className="text-xs uppercase font-semibold text-slate-400">WHO {growth.label}</div>
           <div className="text-xl font-bold text-slate-800 mt-1">
-            {trace._metadata?.weight_for_height_z !== undefined
-              ? trace._metadata.weight_for_height_z
-              : 'N/A'}
+            {growth.z !== null ? growth.z.toFixed(2) : 'N/A'}
           </div>
+          {trace._metadata?.zscore_error && (
+            <div className="text-[11px] text-amber-700 mt-0.5">Not computed: {trace._metadata.zscore_error}</div>
+          )}
           <div className="text-xs text-slate-500 mt-0.5">
             MUAC Band: <span className="capitalize">{trace._metadata?.muac_risk_band || 'N/A'}</span>
           </div>

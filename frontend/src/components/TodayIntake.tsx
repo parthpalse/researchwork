@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { IntakeResponse } from '../lib/types';
 import { FOOD_IDEAS, SLOT_INFO, formatAmount, lowestNeeds, nutrientWord } from '../lib/intake';
-import { CalendarCheck, Lightbulb } from 'lucide-react';
+import { CalendarCheck, ChevronDown, Lightbulb } from 'lucide-react';
 
 interface TodayIntakeProps {
   intake: IntakeResponse;
@@ -19,8 +19,16 @@ const LIMIT_WORDS: Record<string, { text: string; bar: string; chip: string }> =
   over: { text: 'Over limit', bar: 'bg-amber-500', chip: 'text-amber-800 bg-amber-50' },
 };
 
+// "age_4_6" -> "4–6 years"
+const ageGroupWords = (g: string) => {
+  const m = g.match(/(\d+)_(\d+)/);
+  return m ? `${m[1]}–${m[2]} years` : g.replace(/_/g, ' ');
+};
+
 export const TodayIntake: React.FC<TodayIntakeProps> = ({ intake, childLabel }) => {
+  const [why, setWhy] = useState<string | null>(null);
   const today = intake.today;
+  const { low_below_pct: low, high_above_pct: high } = intake.status_bands;
   const energy = today.nutrients.energy;
   const energyTarget = intake.targets.energy;
   const remaining = Math.max(0, energyTarget.target - energy.amount);
@@ -32,6 +40,8 @@ export const TodayIntake: React.FC<TodayIntakeProps> = ({ intake, childLabel }) 
   let tip: string;
   if (!today.logged) {
     tip = `Nothing logged yet today. Add breakfast to start ${childLabel}'s day.`;
+  } else if (needs.length > 0 && (intake.suggestions ?? []).length > 0) {
+    tip = `Lowest so far: ${needs.map((n) => nutrientWord(n, intake.targets[n].label)).join(' and ')}. See "What to add next" for foods that fill it.`;
   } else if (needs.length > 0) {
     tip = `For the next meal, add some ${needs
       .map((n) => `${nutrientWord(n, intake.targets[n].label)} (${FOOD_IDEAS[n]})`)
@@ -105,12 +115,23 @@ export const TodayIntake: React.FC<TodayIntakeProps> = ({ intake, childLabel }) 
           .map(([key, t]) => {
             const n = today.nutrients[key];
             const words = (t.kind === 'limit' ? LIMIT_WORDS : NEED_WORDS)[n.status];
+            const open = why === key;
+            const shares = Object.entries(today.slot_amounts ?? {})
+              .map(([slot, amounts]) => ({ slot, amount: amounts[key] ?? 0 }))
+              .filter((x) => x.amount > 0)
+              .sort((a, b) => b.amount - a.amount);
             return (
               <div key={key} className="text-xs">
-                <div className="flex items-center justify-between gap-2 mb-1">
-                  <span className="font-medium text-slate-700">
+                <button
+                  onClick={() => setWhy(open ? null : key)}
+                  className="w-full flex items-center justify-between gap-2 mb-1 text-left"
+                  aria-expanded={open}
+                  aria-label={`${t.label}: why this number?`}
+                >
+                  <span className="font-medium text-slate-700 flex items-center gap-1">
                     {t.label}
                     {t.kind === 'limit' && <span className="text-slate-400 font-normal"> (limit)</span>}
+                    <ChevronDown className={`w-3.5 h-3.5 text-slate-300 transition-transform ${open ? 'rotate-180' : ''}`} />
                   </span>
                   <span className="flex items-center gap-2">
                     <span className="text-slate-500 tabular-nums">
@@ -120,13 +141,45 @@ export const TodayIntake: React.FC<TodayIntakeProps> = ({ intake, childLabel }) 
                       <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-semibold ${words.chip}`}>{words.text}</span>
                     )}
                   </span>
-                </div>
+                </button>
                 <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
                   <div
                     className={`h-full rounded-full ${words?.bar ?? 'bg-slate-300'} transition-all duration-500`}
                     style={{ width: `${Math.min(n.pct, 100)}%` }}
                   />
                 </div>
+                {open && (
+                  <div className="mt-2 rounded-xl bg-slate-50 border border-slate-100 p-3 space-y-1.5 text-[11px] text-slate-600 leading-relaxed">
+                    <p>
+                      <b>Daily {t.kind === 'limit' ? 'limit' : 'need'}:</b> {formatAmount(t.target, t.unit)}, the ICMR 2020{' '}
+                      {key === 'sugar' ? 'and WHO free-sugar' : ''} value for children aged {ageGroupWords(intake.age_group)}.
+                    </p>
+                    <p>
+                      <b>Today so far:</b> {formatAmount(n.amount, t.unit)} = {Math.round(n.pct)}% of it.{' '}
+                      {t.kind === 'limit'
+                        ? 'Over 100% counts as over the limit.'
+                        : `Under ${low}% = more needed · ${low}–${high}% = on track · over ${high}% = plenty.`}
+                    </p>
+                    {shares.length > 0 && (
+                      <div>
+                        <b>Where it came from:</b>
+                        <ul className="mt-0.5">
+                          {shares.map((x) => (
+                            <li key={x.slot}>
+                              {SLOT_INFO[x.slot as keyof typeof SLOT_INFO]?.emoji} {SLOT_INFO[x.slot as keyof typeof SLOT_INFO]?.label ?? x.slot}
+                              {' '}({(today.slots[x.slot] || []).join(', ')}): {formatAmount(x.amount, t.unit)}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {key === 'sugar' && (
+                      <p className="text-slate-500">
+                        Counts sugar from cooked and packaged foods. Natural sugar in whole fruit, plain milk and curd is not counted.
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}
@@ -141,7 +194,8 @@ export const TodayIntake: React.FC<TodayIntakeProps> = ({ intake, childLabel }) 
         </div>
       </div>
       <p className="text-[10px] text-slate-400">
-        Targets: ICMR 2020 daily needs for this age. A day still in progress will look low until all meals are logged.
+        Targets: ICMR 2020 daily needs for this age. Tap a nutrient to see why. A day still in progress will look low until all meals
+        are logged.
       </p>
     </div>
   );

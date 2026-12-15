@@ -105,12 +105,13 @@ def _fallback_explanation(trace: dict) -> dict:
                 step = _EXCESS_STEPS[key]
                 break
 
-    whz = meta.get("weight_for_height_z")
-    whz_text = f"{whz:.2f}" if isinstance(whz, (int, float)) else "n/a"
+    whz = meta.get("growth_z", meta.get("weight_for_height_z"))
+    indicator = {"weight_for_height": "WHZ", "bmi_for_age": "BAZ"}.get(meta.get("growth_indicator") or "", "Growth z")
+    whz_text = f"{indicator} {whz:.2f}" if isinstance(whz, (int, float)) else "Growth z n/a"
     confidence = float(trace.get("final_confidence") or 0)
     note = (
         f"Fallback summary (AI explanation unavailable). Risk {risk}, CF {confidence:.2f}. "
-        f"Rules fired: {', '.join(map(str, rule_ids)) or 'none'}. WHZ {whz_text}"
+        f"Rules fired: {', '.join(map(str, rule_ids)) or 'none'}. {whz_text}"
     )
     note += f", MUAC band {meta.get('muac_risk_band', 'n/a')}."
     if dietary:

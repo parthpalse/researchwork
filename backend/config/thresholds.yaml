@@ -4,7 +4,9 @@
 
 fuzzy_sets:
   # Anthropometric fuzzy sets
-  weight_for_height_z:
+  # Age-appropriate WHO growth z-score: weight-for-height (WHO 2006) for
+  # children <= 60 months and 65-120 cm, otherwise BMI-for-age (WHO 2006/2007).
+  growth_z:
     severely_low:
       type: left_shoulder
       params: [-3.0, -2.0]      # 1.0 at z ≤ -3, linear to 0 at z = -2
@@ -110,21 +112,21 @@ categorical_sets:
 rules:
   - id: R1
     antecedents:
-      - [weight_for_height_z, severely_low]
+      - [growth_z, severely_low]
       - [muac_cm, severe_risk]
     conclusion: [risk, high]
     expert_cf: 0.9
 
   - id: R2
     antecedents:
-      - [weight_for_height_z, low]
+      - [growth_z, low]
       - [growth_trend, declining]
     conclusion: [risk, moderate]
     expert_cf: 0.7
 
   - id: R3
     antecedents:
-      - [weight_for_height_z, normal]
+      - [growth_z, normal]
       - [muac_cm, normal]
     conclusion: [risk, low]
     expert_cf: 0.85
@@ -168,3 +170,28 @@ rules:
     expert_cf: 0.65
 
 cf_combination_method: mycin
+
+# Danger signs — single-indicator WHO cut-offs that override the fuzzy
+# average. Any one present forces the stated level (a severe sign must never
+# be outvoted by milder rules).
+danger_signs:
+  - id: D1
+    field: muac_cm
+    below: 11.5
+    level: high
+    cf: 0.95
+    reason: "MUAC below 11.5 cm (WHO cut-off for severe acute malnutrition)"
+  - id: D2
+    field: growth_z
+    below: -3.0
+    level: high
+    cf: 0.95
+    reason: "Growth z-score below -3 (severe wasting / severe thinness)"
+
+# How the final risk level is chosen from the combined certainty factors.
+# severity_priority: take the most severe level whose combined CF reaches
+# min_cf; if none does, take the level with the highest CF.
+final_decision:
+  method: severity_priority
+  severity_order: [high, moderate, low]
+  min_cf: 0.5

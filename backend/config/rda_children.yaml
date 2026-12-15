@@ -2,11 +2,12 @@
 # Used to compute %RDA for dietary risk fuzzification.
 # All values are per day.
 
-# Age group boundaries in months: [min_months, max_months]
+# Age group boundaries in months: [min_months, max_months]. ICMR groups go by completed
+# years, so "4-6 years" runs from the 4th birthday until the day before the 7th (48-83 months).
 age_groups:
-  age_4_6: [48, 72]     # 4-6 years
-  age_7_9: [73, 108]    # 7-9 years
-  age_10_12: [109, 144]  # 10-12 years (for edge cases near upper bound)
+  age_4_6: [48, 83]     # 4-6 years
+  age_7_9: [84, 119]    # 7-9 years
+  age_10_12: [120, 155]  # 10-12 years (for edge cases near upper bound)
 
 # RDA values per age group
 rda_values:

@@ -27,6 +27,7 @@ COPY backend/src ./src
 COPY backend/config ./config
 COPY backend/db ./db
 COPY backend/data/indian_dishes.csv ./data/indian_dishes.csv
+COPY backend/data/who ./data/who
 COPY --from=frontend /app/frontend/dist /app/frontend-dist
 
 # Run as a non-root user; it only needs to write the SQLite file in data/

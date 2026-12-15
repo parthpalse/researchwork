@@ -97,9 +97,16 @@ def build_intake(
         meals = [m for log in day_logs for m in log["meals"]]
 
         slot_dishes: Dict[str, List[str]] = {s: [] for s in slots}
+        slot_meals: Dict[str, List[Dict[str, Any]]] = {}
         for log in day_logs:
             slot = log.get("meal_slot") if log.get("meal_slot") in slots else OTHER_SLOT
             slot_dishes.setdefault(slot, []).extend(m.get("dish_name", "") for m in log["meals"])
+            slot_meals.setdefault(slot, []).extend(log["meals"])
+        # How much of each nutrient each meal of the day gave (the "why" behind a total)
+        slot_amounts = {
+            slot: {n: round(v, 1) for n, v in _amounts(calculate_nutrient_summary(m, dish_lookup), intake_config).items()}
+            for slot, m in slot_meals.items()
+        }
 
         summary = calculate_nutrient_summary(meals, dish_lookup) if meals else None
         amounts = _amounts(summary, intake_config) if summary else {name: 0.0 for name in targets}
@@ -107,6 +114,7 @@ def build_intake(
             "date": key,
             "logged": bool(meals),
             "slots": slot_dishes,
+            "slot_amounts": slot_amounts,
             "nutrients": compare(amounts, targets, bands),
             "nutrient_summary": summary,
         })

@@ -1,0 +1,31 @@
+# "What to add next": everyday Indian foods that close today's biggest nutrient gaps
+# without overshooting energy or the added-sugar limit. Read by src/engine/suggest.py.
+
+# A need nutrient counts as a gap while today's total is below this % of the target
+gap_below_pct: 100
+# At most this many suggestions, one food each, lowest nutrient first
+max_suggestions: 3
+# When the energy target is already met, only light foods (up to this many kcal per portion)
+light_food_kcal: 90
+# A food is suggested for a gap only if one portion fills at least this % of that gap's target
+min_fill_pct: 10
+# A food also "helps" another gap nutrient when one portion gives at least this % of its target
+also_helps_min_pct: 10
+# Weight of the other gaps in the score (the main gap counts 1.0)
+also_helps_weight: 0.3
+
+# Candidate foods (one usual child portion each). The kid-mode foods in intake.yaml are
+# added too, except those listed in exclude_kid_foods. dish_id is a row of data/indian_dishes.csv.
+include_kid_foods: true
+exclude_kid_foods: [sweet]
+foods:
+  - {key: sprouts,    emoji: "🌱", label: Moong sprouts,      dish_id: IND-008083, grams: 50}
+  - {key: kala_chana, emoji: "🫘", label: Boiled kala chana,  dish_id: IND-006550, grams: 60}
+  - {key: paneer,     emoji: "🧀", label: Paneer,             dish_id: IND-003378, grams: 40}
+  - {key: ragi,       emoji: "🥣", label: Ragi porridge,      dish_id: IND-000896, grams: 150}
+  - {key: poha,       emoji: "🍛", label: Poha,               dish_id: IND-000698, grams: 120}
+  - {key: guava,      emoji: "🍐", label: Guava,              dish_id: IND-003780, grams: 100}
+  - {key: papaya,     emoji: "🥭", label: Papaya,             dish_id: IND-003955, grams: 120}
+  - {key: peanuts,    emoji: "🥜", label: Peanuts,            dish_id: IND-008740, grams: 20}
+  - {key: moong_dal,  emoji: "🍲", label: Moong dal,          dish_id: IND-007864, grams: 120}
+  - {key: chaas,      emoji: "🥛", label: Buttermilk (chaas), dish_id: IND-001788, grams: 200}

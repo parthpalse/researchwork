@@ -90,7 +90,7 @@ def test_fallback_matches_engine_risk_levels():
 def test_fallback_next_step_follows_the_meals():
     trace = {"final_risk_level": "moderate", "rules_fired": [], "final_confidence": 0.6,
              "dietary_risk": {"nutrient_gaps": ["iron"], "excess_nutrients": []},
-             "_metadata": {"weight_for_height_z": -1.4, "muac_risk_band": "moderate"}}
+             "_metadata": {"growth_z": -1.4, "growth_indicator": "weight_for_height", "muac_risk_band": "moderate"}}
     result = explainer._fallback_explanation(trace)
     assert "ragi" in result["suggested_next_step"]
     assert "WHZ -1.40" in result["clinician_note"] and "gaps: iron" in result["clinician_note"]

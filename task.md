@@ -56,7 +56,7 @@
 
 ## Final
 - [x] README.md
-- [x] Run all tests green (102 of 102 tests passed, 2026-12-04)
+- [x] Run all tests green (112 of 112 tests passed, 2026-12-15)
 - [x] Verify frontend build
 
 ## Component 8: Three Modes (Mother, Doctor, Child)
@@ -79,3 +79,15 @@
 - [x] Clinic mode from parent mode; doctor accounts get a patient list; print summary
 - [x] Backend: nickname/avatar, log source, delete log, kid food list (`test_profiles.py`)
 - [x] Fallback explanation follows the risk level and meals (was always "needs attention")
+
+## Component 10: Better for families and the demo
+- [x] Sample child with a realistic week (`config/demo.yaml`, POST /api/demo-child), from onboarding or the parent menu
+- [x] Remove a child (DELETE /api/child/{id}, own children only)
+- [x] Change a child's name or animal in parent mode
+- [x] Weekly report (Week tab, printable; also in the clinic summary)
+- [x] "Why?" for every nutrient (ICMR target, bands, each meal's share) and "Why this result?" (expert-system trace)
+- [x] What to add next: rule-based food suggestions for today's gaps (`config/suggestions.yaml`, `src/engine/suggest.py`)
+- [x] Kid mode in Hindi and Marathi, with read-aloud in the same language
+- [x] Meal reminders: kid-mode nudge, calendar file with daily alarms, notifications while open
+- [x] Fix: ICMR age groups by completed years (a 6.5-year-old was given 7-9-year needs)
+- [x] `tests/test_suggest_demo.py`

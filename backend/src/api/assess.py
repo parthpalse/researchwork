@@ -9,7 +9,6 @@ from fastapi import APIRouter, Body, Depends, HTTPException
 from src.auth.users import CurrentUser, get_current_user, check_child_access
 from src.db.connection import get_db
 from src.engine.trace_builder import build_trace
-from src.engine.zscore import compute_weight_for_height_z, classify_muac
 from src.llm.explainer import explain_trace
 from src.models.child import ChildInput
 
@@ -67,7 +66,8 @@ async def assess(payload: Dict[str, Any] = Body(...), user: CurrentUser = Depend
 
     # 3. Store child and trace in DB
     async with get_db() as db:
-        wfh_z = trace_obj.get("_metadata", {}).get("weight_for_height_z", 0.0)
+        # The weight_for_height_z column keeps its name but stores the age-appropriate growth z
+        wfh_z = trace_obj.get("_metadata", {}).get("growth_z")
         muac_band = trace_obj.get("_metadata", {}).get("muac_risk_band", "normal")
 
         # Upsert works on SQLite and Postgres (and keeps the row's created_at)
@@ -88,7 +88,7 @@ async def assess(payload: Dict[str, Any] = Body(...), user: CurrentUser = Depend
             float(child_data['height_cm']),
             float(child_data['muac_cm']),
             str(child_data['growth_trend']),
-            float(wfh_z),
+            float(wfh_z) if wfh_z is not None else None,
             muac_band,
             datetime.now(timezone.utc).isoformat(),
             user.user_id,  # only used when the child is new; updates keep the owner

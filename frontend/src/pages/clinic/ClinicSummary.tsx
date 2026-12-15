@@ -6,7 +6,9 @@ import { localDay } from '../../lib/intake';
 import { TraceViewer } from '../../components/TraceViewer';
 import { MealHistory } from '../../components/MealHistory';
 import { IntakeTable } from '../../components/IntakeTable';
+import { WeeklyReport } from '../../components/WeeklyReport';
 import { RiskBadge } from '../../components/RiskBadge';
+import { growthZ } from '../../lib/growth';
 import { Stethoscope, History, FileText, ArrowLeft, ClipboardList, Salad, Printer, Loader2 } from 'lucide-react';
 
 interface ClinicSummaryProps {
@@ -40,7 +42,7 @@ export const ClinicSummary: React.FC<ClinicSummaryProps> = ({ child, assessment,
   }, [child.child_id]);
 
   const meta = currentTrace?._metadata;
-  const whz = meta?.weight_for_height_z;
+  const growth = growthZ(meta);
 
   return (
     <div className="min-h-screen bg-slate-100 print:bg-white">
@@ -81,7 +83,8 @@ export const ClinicSummary: React.FC<ClinicSummaryProps> = ({ child, assessment,
                 ['Weight', `${child.weight_kg} kg`],
                 ['MUAC', `${child.muac_cm} cm`],
                 ['Growth trend (parent)', child.growth_trend],
-                ['Weight-for-height z', whz !== undefined ? whz.toFixed(2) : '—'],
+                [`${growth.label} (WHO)`, growth.z !== null ? growth.z.toFixed(2) : '—'],
+                ...(meta?.bmi ? [['BMI', `${meta.bmi} kg/m²`]] : []),
                 ['MUAC band', meta?.muac_risk_band ? MUAC_WORDS[meta.muac_risk_band] ?? meta.muac_risk_band : '—'],
               ].map(([label, value]) => (
                 <div key={label}>
@@ -146,7 +149,10 @@ export const ClinicSummary: React.FC<ClinicSummaryProps> = ({ child, assessment,
         )}
 
         {intake ? (
-          <IntakeTable intake={intake} />
+          <>
+            <WeeklyReport intake={intake} childLabel={childName(child, 'The child')} />
+            <IntakeTable intake={intake} />
+          </>
         ) : (
           <div className="bg-white p-5 rounded-2xl border border-slate-200 flex justify-center">
             <Loader2 className="w-5 h-5 text-emerald-600 animate-spin" />
